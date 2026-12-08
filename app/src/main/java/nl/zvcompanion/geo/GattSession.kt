@@ -89,6 +89,8 @@ class GattSession(
         val g = gatt ?: return queue.clear()
         val op = queue.poll() ?: return
         current = op
+        // A camera that is busy (e.g. bonding) may never answer; don't let one request block the rest.
+        main.postDelayed({ if (current === op) { Log.w(TAG, "GATT request timed out"); finish(null, false) } }, OP_TIMEOUT_MS)
         val started = when (op) {
             is Op.Read -> g.readCharacteristic(op.c)
             is Op.Write -> {
@@ -183,5 +185,8 @@ class GattSession(
         }
     }
 
-    companion object { private const val TAG = "ZVCompanionBle" }
+    companion object {
+        private const val TAG = "ZVCompanionBle"
+        private const val OP_TIMEOUT_MS = 5_000L
+    }
 }

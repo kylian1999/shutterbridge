@@ -228,7 +228,7 @@ class CameraPairing(private val context: Context) {
         session = GattSession(context, device, autoConnect = false, listener = object : GattSession.Listener {
             override fun onReady(session: GattSession) {
                 if (session.hasService(SonyBle.PAIRING_SERVICE)) session.write(SonyBle.PAIR, SonyBle.PAIR_COMMAND)
-                if (device.bondState == BluetoothDevice.BOND_BONDED) verify(session, camera)
+                if (device.bondState == BluetoothDevice.BOND_BONDED) succeed(camera)
                 else {
                     watchBond(device, session, camera)
                     device.createBond()
@@ -252,7 +252,7 @@ class CameraPairing(private val context: Context) {
                 val d = IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
                 if (d?.address != device.address) return
                 when (intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1)) {
-                    BluetoothDevice.BOND_BONDED -> verify(session, camera)
+                    BluetoothDevice.BOND_BONDED -> succeed(camera)
                     BluetoothDevice.BOND_NONE -> fail("Koppelen geweigerd. Bevestig op de camera als die erom vraagt.")
                 }
             }
@@ -261,13 +261,6 @@ class CameraPairing(private val context: Context) {
         ContextCompat.registerReceiver(context, r, IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED), ContextCompat.RECEIVER_EXPORTED)
     }
 
-    /** Reading the configuration needs an encrypted link: proof that pairing worked. */
-    private fun verify(session: GattSession, camera: FoundCamera) {
-        session.read(SonyBle.CONFIG) { config ->
-            Log.i("ZVCompanionBle", "Pairing check: config ${config?.size}")
-            succeed(camera)
-        }
-    }
 
     private fun succeed(camera: FoundCamera) {
         if (_state.value is State.Paired) return
