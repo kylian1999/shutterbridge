@@ -46,6 +46,8 @@ addresses, network names or passwords.
 "Likely" means the model uses the same protocol family as the ZV-E10, but nobody has
 tested it with Shutterbridge yet.
 
+For comparison, see the [ZV-E10 reference report](docs/camera-reports/ZV-E10.txt).
+
 ## Building
 
 ```sh
