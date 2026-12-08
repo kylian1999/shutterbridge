@@ -214,7 +214,7 @@ private fun Gallery(vm: AppViewModel, ready: CameraState.Ready) {
             } else {
                 LazyVerticalGrid(
                     columns = GridCells.Adaptive(108.dp),
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 96.dp),
+                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
@@ -233,14 +233,16 @@ private fun Gallery(vm: AppViewModel, ready: CameraState.Ready) {
                     }
                 }
             }
-
-            ActionBar(
-                vm = vm,
-                selected = ready.files.filter { it.handle in selection },
-                newFiles = newFiles,
-                modifier = Modifier.align(Alignment.BottomCenter),
-            )
         }
+
+        // Below the grid rather than on top of it: on the Fold's cover screen in landscape
+        // the grid is only one row high and the bar would hide it.
+        ActionBar(
+            vm = vm,
+            selected = ready.files.filter { it.handle in selection },
+            newFiles = newFiles,
+            modifier = Modifier,
+        )
     }
 }
 

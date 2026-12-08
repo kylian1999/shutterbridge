@@ -9,6 +9,7 @@ import android.mtp.MtpDevice
 import android.mtp.MtpObjectInfo
 import android.os.ParcelFileDescriptor
 import android.system.Os
+import android.util.Log
 import java.io.Closeable
 import java.io.FileOutputStream
 import java.io.IOException
@@ -59,6 +60,7 @@ class MtpCamera private constructor(
         val infos = HashMap<Int, MtpObjectInfo>()
         val visited = HashSet<Int>()
         var seen = 0
+        var unreadable = 0
 
         for (storageId in mtp.storageIds ?: IntArray(0)) {
             // 0xFFFFFFFF = objects in the storage root; some devices only answer to 0.
@@ -70,7 +72,7 @@ class MtpCamera private constructor(
             while (queue.isNotEmpty()) {
                 val (handle, depth) = queue.removeFirst()
                 if (!visited.add(handle)) continue
-                val info = mtp.getObjectInfo(handle) ?: continue
+                val info = mtp.getObjectInfo(handle) ?: run { unreadable++; null } ?: continue
                 infos[handle] = info
                 onProgress(++seen)
                 if (info.format == MtpConstants.FORMAT_ASSOCIATION) {
@@ -91,7 +93,7 @@ class MtpCamera private constructor(
             }
         }
 
-        return infos.mapNotNull { (handle, info) ->
+        val files = infos.mapNotNull { (handle, info) ->
             if (info.format == MtpConstants.FORMAT_ASSOCIATION) return@mapNotNull null
             if (infos[info.parent]?.name?.uppercase() == "THMBNL") return@mapNotNull null
             val ext = info.name.substringAfterLast('.', "").uppercase()
@@ -112,6 +114,16 @@ class MtpCamera private constructor(
                     videoThumbs[info.name.substringBeforeLast('.').uppercase()] else null,
             )
         }.sortedByDescending { it.captureTime }
+
+        // Seen on a ZV-E10 with a damaged image database: the folders list thousands of
+        // objects, but the camera cannot describe any of them.
+        if (files.isEmpty() && unreadable > 0) {
+            throw IOException(
+                "De camera noemt $unreadable bestanden, maar kan ze niet beschrijven. Herstel op de " +
+                    "camera de beelddatabase: Menu → Instellingen → Opnamemedia → Beeld-DB herstellen."
+            )
+        }
+        return files
     }
 
     /** JPEG thumbnail bytes, or null if the camera has none. */
@@ -185,6 +197,8 @@ class MtpCamera private constructor(
 
     companion object {
         const val SONY_VENDOR_ID = 0x054C
+        private const val TAG = "ZVCompanion"
+        private const val OPEN_ATTEMPTS = 3
         private const val ROOT = -1 // 0xFFFFFFFF
         private const val MAX_DEPTH = 6
         private const val CHUNK = 4 * 1024 * 1024
@@ -199,17 +213,75 @@ class MtpCamera private constructor(
                 }
 
         fun open(usb: UsbManager, device: UsbDevice): MtpCamera {
-            val connection = usb.openDevice(device)
-                ?: throw IOException("De USB-verbinding kon niet worden geopend.")
-            val mtp = MtpDevice(device)
-            if (!mtp.open(connection)) {
-                connection.close()
-                throw IOException(
-                    "De camera reageert niet. Zet op de camera de USB-verbinding op MTP " +
-                        "en sluit hem opnieuw aan."
-                )
+            // After an app kill or a refused request the camera's pipes can be stuck; MtpDevice
+            // then "opens" but answers nothing. Clean up and try again, each time on a fresh
+            // connection because closing an MtpDevice may take its connection with it.
+            for (attempt in 1..OPEN_ATTEMPTS) {
+                val connection = usb.openDevice(device)
+                    ?: throw IOException("De USB-verbinding kon niet worden geopend.")
+                recoverPipes(connection, device)
+                val mtp = MtpDevice(device)
+                if (!mtp.open(connection)) {
+                    Log.w(TAG, "MtpDevice.open failed (attempt $attempt)")
+                } else if (mtp.deviceInfo != null && mtp.storageIds != null) {
+                    Log.i(TAG, "Connected to ${mtp.deviceInfo?.model} (attempt $attempt)")
+                    return MtpCamera(device, connection, mtp)
+                } else {
+                    Log.w(TAG, "Camera did not answer after open (attempt $attempt)")
+                    runCatching { mtp.close() }
+                }
+                runCatching { connection.close() }
+                Thread.sleep(300L * attempt)
             }
-            return MtpCamera(device, connection, mtp)
+            throw IOException(
+                "De camera geeft geen antwoord. Koppel de USB-kabel los en sluit hem opnieuw aan."
+            )
+        }
+
+        /**
+         * Brings the camera's bulk pipes back to a clean state. When an earlier session ended
+         * badly (app killed, cable pulled, a request the camera refused) the ZV-E10 leaves both
+         * bulk endpoints halted, and android.mtp.MtpDevice then fails every request without an
+         * error. Clearing the halt and sending the still-image class reset fixes that.
+         */
+        private fun recoverPipes(conn: UsbDeviceConnection, device: UsbDevice) {
+            val intf = (0 until device.interfaceCount).map { device.getInterface(it) }
+                .firstOrNull { it.interfaceClass == UsbConstants.USB_CLASS_STILL_IMAGE }
+                ?: return
+            if (!conn.claimInterface(intf, true)) return
+            try {
+                for (i in 0 until intf.endpointCount) {
+                    val ep = intf.getEndpoint(i)
+                    if (ep.type == UsbConstants.USB_ENDPOINT_XFER_BULK) {
+                        // CLEAR_FEATURE(ENDPOINT_HALT)
+                        conn.controlTransfer(0x02, 0x01, 0, ep.address, null, 0, 1000)
+                    }
+                }
+                // PTP class request: Device Reset
+                conn.controlTransfer(0x21, 0x66, 0, intf.id, null, 0, 1000)
+                waitUntilReady(conn, intf.id)
+                // Throw away whatever is left of an answer to the previous session.
+                val bulkIn = (0 until intf.endpointCount).map { intf.getEndpoint(it) }.firstOrNull {
+                    it.type == UsbConstants.USB_ENDPOINT_XFER_BULK && it.direction == UsbConstants.USB_DIR_IN
+                }
+                if (bulkIn != null) {
+                    val junk = ByteArray(16384)
+                    var reads = 0
+                    while (reads++ < 64 && conn.bulkTransfer(bulkIn, junk, junk.size, 50) > 0) Unit
+                }
+            } finally {
+                conn.releaseInterface(intf)
+            }
+        }
+
+        /** Polls the class Get Device Status request until the camera reports OK (0x2001). */
+        private fun waitUntilReady(conn: UsbDeviceConnection, interfaceId: Int) {
+            val status = ByteArray(32)
+            repeat(20) {
+                val n = conn.controlTransfer(0xA1, 0x67, 0, interfaceId, status, status.size, 1000)
+                if (n >= 4 && (status[2].toInt() and 0xFF or (status[3].toInt() and 0xFF shl 8)) == 0x2001) return
+                Thread.sleep(100)
+            }
         }
     }
 }
