@@ -1,6 +1,6 @@
 # Shutterbridge
 
-An open-source Android companion app for the **Sony ZV-E10**. It imports photos and videos,
+An open-source Android companion app for **Sony Camera's**. It imports photos and videos,
 works as a remote control with live view, and sends your phone's location to the camera. No
 Sony account or Sony app needed.
 
