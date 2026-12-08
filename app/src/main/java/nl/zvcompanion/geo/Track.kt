@@ -1,6 +1,7 @@
 package nl.zvcompanion.geo
 
 import java.io.File
+import java.time.ZoneId
 import kotlin.math.abs
 
 data class Fix(
@@ -9,6 +10,8 @@ data class Fix(
     val lon: Double,
     val alt: Double?,
     val accuracy: Float,
+    /** The phone's time zone when the fix was recorded, e.g. "Europe/Amsterdam". */
+    val zone: String? = null,
 )
 
 /** The recorded route, sorted by time. Looks up where you were at a given moment. */
@@ -53,6 +56,26 @@ class Track(fixes: List<Fix>) {
     }
 
     fun nearestGapMs(time: Long): Long? = fixes.minOfOrNull { abs(it.time - time) }
+
+    /**
+     * The phone's time zone at [time]: that of the nearest fix with a known zone, if it is
+     * within [maxGapMs]. Phones set their zone from the mobile network, so this is the zone
+     * of wherever you were.
+     */
+    fun zoneAt(time: Long, maxGapMs: Long = ZONE_MAX_GAP_MS): ZoneId? {
+        var best: Fix? = null
+        for (f in fixes) {
+            if (f.zone == null) continue
+            if (best == null || abs(f.time - time) < abs(best.time - time)) best = f
+        }
+        val fix = best ?: return null
+        if (abs(fix.time - time) > maxGapMs) return null
+        return runCatching { ZoneId.of(fix.zone) }.getOrNull()
+    }
+
+    companion object {
+        const val ZONE_MAX_GAP_MS = 12 * 3600 * 1000L
+    }
 }
 
 /** Stores the route as a CSV file in app storage. */
@@ -65,7 +88,7 @@ object TrackStore {
     @Synchronized
     fun append(dir: File, fix: Fix) {
         file(dir).appendText(
-            "${fix.time},${fix.lat},${fix.lon},${fix.alt ?: ""},${fix.accuracy}\n"
+            "${fix.time},${fix.lat},${fix.lon},${fix.alt ?: ""},${fix.accuracy},${fix.zone ?: ""}\n"
         )
     }
 
@@ -77,7 +100,8 @@ object TrackStore {
             val p = line.split(',')
             if (p.size < 5) return@mapNotNull null
             runCatching {
-                Fix(p[0].toLong(), p[1].toDouble(), p[2].toDouble(), p[3].toDoubleOrNull(), p[4].toFloat())
+                Fix(p[0].toLong(), p[1].toDouble(), p[2].toDouble(), p[3].toDoubleOrNull(), p[4].toFloat(),
+                    p.getOrNull(5)?.takeIf { it.isNotBlank() })
             }.getOrNull()
         }
         return Track(fixes)

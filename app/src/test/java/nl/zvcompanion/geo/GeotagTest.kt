@@ -54,6 +54,27 @@ class GeotagTest {
         f.delete()
     }
 
+    private fun creationTimes(f: File): List<String> =
+        run("ffprobe", "-v", "error", "-show_entries", "format_tags=creation_time:stream_tags=creation_time",
+            "-of", "default=nw=1:nk=1", f.path).lines().filter { it.isNotBlank() }
+
+    private fun timeAndCheck(f: File) {
+        val moment = java.time.Instant.parse("2025-12-22T22:38:55Z").toEpochMilli()
+        RandomAccessFile(f, "rw").use { Mp4Location.writeCreationTime(FileAccess(it), moment) }
+        val times = creationTimes(f)
+        assertTrue(times.toString(), times.size >= 3) // movie + video track + audio track
+        times.forEach { assertEquals("2025-12-22T22:38:55.000000Z", it) }
+        // Works together with the location tag, in either order.
+        RandomAccessFile(f, "rw").use { Mp4Location.write(FileAccess(it), 52.370216, 4.895168, null) }
+        creationTimes(f).forEach { assertEquals("2025-12-22T22:38:55.000000Z", it) }
+        assertEquals("", run("ffmpeg", "-v", "error", "-i", f.path, "-f", "null", "-").trim())
+        f.delete()
+    }
+
+    @Test fun creationTimeMoovAtEnd() { assumeTrue(hasFfmpeg()); timeAndCheck(makeVideo(faststart = false)) }
+
+    @Test fun creationTimeMoovAtStart() { assumeTrue(hasFfmpeg()); timeAndCheck(makeVideo(faststart = true)) }
+
     @Test fun moovAtEnd() { assumeTrue(hasFfmpeg()); tagAndCheck(makeVideo(faststart = false)) }
 
     @Test fun moovAtStart() { assumeTrue(hasFfmpeg()); tagAndCheck(makeVideo(faststart = true)) }

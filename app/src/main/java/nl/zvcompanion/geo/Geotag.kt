@@ -56,6 +56,47 @@ object Mp4Location {
         return sb.append('/').toString()
     }
 
+    /**
+     * Sets the creation and modification time in `mvhd` and in every track's `tkhd` and
+     * `mdhd` to [epochMillis]. These are UTC and are what galleries show as the video's date.
+     * Changed in place: the boxes keep their size.
+     */
+    fun writeCreationTime(file: RandomAccess, epochMillis: Long) {
+        val moov = findTopLevel(file, "moov") ?: throw IOException("Geen 'moov' gevonden in het videobestand")
+        if (moov.size > Int.MAX_VALUE) throw IOException("'moov' is te groot")
+        val data = file.read(moov.offset, moov.size.toInt())
+        val seconds = epochMillis / 1000 + SECONDS_1904_TO_1970
+
+        fun patch(box: Box) {
+            val content = (box.offset + box.headerSize).toInt()
+            if (content + 4 > box.offset + box.size) return
+            val version = data[content].toInt()
+            val at = moov.offset + content + 4 // after version and flags
+            when (version) {
+                0 -> if (seconds <= 0xFFFFFFFFL) {
+                    val v = ByteBuffer.allocate(8).putInt(seconds.toInt()).putInt(seconds.toInt()).array()
+                    file.write(at, v)
+                }
+                1 -> file.write(at, ByteBuffer.allocate(16).putLong(seconds).putLong(seconds).array())
+            }
+        }
+
+        fun inside(box: Box) = children(data, (box.offset + box.headerSize).toInt(), (box.offset + box.size).toInt())
+
+        for (child in children(data, moov.headerSize, data.size)) {
+            when (child.type) {
+                "mvhd" -> patch(child)
+                "trak" -> for (t in inside(child)) {
+                    when (t.type) {
+                        "tkhd" -> patch(t)
+                        "mdia" -> inside(t).firstOrNull { it.type == "mdhd" }?.let(::patch)
+                    }
+                }
+            }
+        }
+    }
+
+    private const val SECONDS_1904_TO_1970 = 2082844800L
     private const val XYZ = "©xyz"
 
     private data class Box(val offset: Long, val size: Long, val headerSize: Int, val type: String)

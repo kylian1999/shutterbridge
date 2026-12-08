@@ -12,6 +12,7 @@ import nl.zvcompanion.camera.MediaKind
 import nl.zvcompanion.camera.FileSource
 import nl.zvcompanion.data.AppSettings
 import nl.zvcompanion.data.ImportedStore
+import nl.zvcompanion.geo.CaptureTime
 import nl.zvcompanion.geo.Fix
 import nl.zvcompanion.geo.Mp4Location
 import nl.zvcompanion.geo.RandomAccess
@@ -19,8 +20,10 @@ import nl.zvcompanion.geo.Track
 import nl.zvcompanion.geo.XmpSidecar
 import java.io.FileDescriptor
 import java.io.IOException
-import java.text.SimpleDateFormat
-import java.util.Locale
+import java.time.Instant
+import java.time.LocalDateTime
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
 import java.util.concurrent.CancellationException
 import java.util.concurrent.atomic.AtomicBoolean
 
@@ -100,7 +103,10 @@ class Importer(context: Context) {
         try {
             resolver.openFileDescriptor(uri, "rw")!!.use { camera.download(file, it, cancelled, onBytes) }
 
-            val takenAt = captureTime(uri, file) + settings.clockOffsetMinutes * 60_000L
+            val local = cameraClock(uri, file).plusMinutes(settings.clockOffsetMinutes.toLong())
+            val taken = CaptureTime.resolve(local, track)
+            val takenAt = taken.epochMillis
+            writeTime(uri, file, taken)
             var located = false
             if (settings.geotag && track != null) {
                 val fix = track.locate(takenAt, settings.maxGapMinutes * 60_000L)
@@ -162,19 +168,46 @@ class Importer(context: Context) {
         throw IOException("Kan geen bestand aanmaken op de telefoon", lastError)
     }
 
-    /** Capture time in the camera's clock: from EXIF for photos, from the camera for videos. */
-    private fun captureTime(uri: Uri, file: CameraFile): Long {
-        if (file.kind == MediaKind.VIDEO) return file.captureTime
+    /**
+     * The time the camera's clock showed when the picture was taken: EXIF for photos, the
+     * camera's own date for videos (Android reads MTP dates in the phone's time zone, so
+     * reading it back in that zone gives the camera's clock again).
+     */
+    private fun cameraClock(uri: Uri, file: CameraFile): LocalDateTime {
+        val fromCamera = LocalDateTime.ofInstant(Instant.ofEpochMilli(file.captureTime), ZoneId.systemDefault())
+        if (file.kind == MediaKind.VIDEO) return fromCamera
         return runCatching {
             resolver.openFileDescriptor(uri, "r")!!.use { pfd ->
                 val exif = ExifInterface(pfd.fileDescriptor)
                 val text = exif.getAttribute(ExifInterface.TAG_DATETIME_ORIGINAL)
                     ?: exif.getAttribute(ExifInterface.TAG_DATETIME)
-                // Read as the phone's local time, like the camera's MTP dates, so that one
-                // clock correction setting works the same for photos and videos.
-                text?.let { SimpleDateFormat("yyyy:MM:dd HH:mm:ss", Locale.US).parse(it)?.time }
+                text?.let { LocalDateTime.parse(it.trim(), EXIF_DATE) }
             }
-        }.getOrNull() ?: file.captureTime
+        }.getOrNull() ?: fromCamera
+    }
+
+    /**
+     * Writes the real moment into the file, so galleries show the right time even when the
+     * camera's time zone setting was wrong. RAW files are left untouched.
+     */
+    private fun writeTime(uri: Uri, file: CameraFile, taken: CaptureTime.Resolved) {
+        runCatching {
+            when {
+                file.kind == MediaKind.PHOTO && (file.extension == "JPG" || file.extension == "JPEG") ->
+                    resolver.openFileDescriptor(uri, "rw")!!.use { pfd ->
+                        val exif = ExifInterface(pfd.fileDescriptor)
+                        val offset = taken.offsetText
+                        exif.setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL, offset)
+                        exif.setAttribute(ExifInterface.TAG_OFFSET_TIME_DIGITIZED, offset)
+                        exif.setAttribute(ExifInterface.TAG_OFFSET_TIME, offset)
+                        exif.saveAttributes()
+                    }
+                file.kind == MediaKind.VIDEO && (file.extension == "MP4" || file.extension == "MOV") ->
+                    resolver.openFileDescriptor(uri, "rw")!!.use { pfd ->
+                        Mp4Location.writeCreationTime(FdRandomAccess(pfd.fileDescriptor), taken.epochMillis)
+                    }
+            }
+        } // a file with the camera's own time is still a good file
     }
 
     private fun writeLocation(uri: Uri, file: CameraFile, fix: Fix, folder: String): Boolean = try {
@@ -222,6 +255,7 @@ class Importer(context: Context) {
     }
 
     companion object {
+        private val EXIF_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy:MM:dd HH:mm:ss")
         const val PHOTO_FOLDER = "DCIM/ZV-E10"
         const val RAW_FOLDER = "Documents/ZV-E10 RAW"
     }

@@ -191,8 +191,9 @@ fun LocationScreen(vm: AppViewModel) {
                     color = Muted, fontSize = 14.sp,
                 )
                 Text(
-                    "Tip: zorg dat de klok van je camera gelijk loopt met je telefoon. " +
-                        "Verschil corrigeren kan bij Instellingen.",
+                    "De tijdzone volgt je locatie op de route; zonder route geldt Nederlandse tijd. " +
+                        "De tijdzone-instelling van de camera maakt dus niet uit, alleen de klok moet kloppen. " +
+                        "Loopt die niet gelijk, corrigeer dat bij Instellingen.",
                     color = Muted, fontSize = 14.sp,
                 )
             }
@@ -274,7 +275,8 @@ fun SettingsScreen(vm: AppViewModel) {
                 Text("Correctie cameraklok")
                 Text(
                     "Loopt de camera achter, tel er minuten bij op. Loopt hij voor, trek ze eraf. " +
-                        "Ook handig als je camera nog op een andere tijdzone staat.",
+                        "De tijdzone hoef je niet te corrigeren: die volgt je locatie op de route, " +
+                        "en zonder route geldt Nederlandse tijd.",
                     color = Muted, fontSize = 13.sp,
                 )
                 Spacer(Modifier.height(10.dp))

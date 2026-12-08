@@ -60,6 +60,7 @@ class LocationService : Service(), LocationListener {
             lon = location.longitude,
             alt = if (location.hasAltitude()) location.altitude else null,
             accuracy = if (location.hasAccuracy()) location.accuracy else 50f,
+            zone = java.util.TimeZone.getDefault().id,
         )
         val last = lastSaved
         // GPS and network both report: keep at most one fix per few seconds, the most accurate.
