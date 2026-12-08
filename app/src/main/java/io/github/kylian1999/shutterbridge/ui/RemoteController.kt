@@ -52,10 +52,12 @@ class RemoteController(private val app: Application, private val scope: Coroutin
 
     fun connect() {
         if (loop?.isActive == true) return
-        val s = settings.state.value
-        if (s.wifiSsid.isBlank()) { _state.value = RemoteState.Failed(tr(R.string.err_need_wifi_name)); return }
         loop = scope.launch {
             _state.value = RemoteState.Connecting
+            // Over Bluetooth the camera hands over its network details: nothing to type.
+            io.github.kylian1999.shutterbridge.geo.updateWifiFromCamera(settings)
+            val s = settings.state.value
+            if (s.wifiSsid.isBlank()) { _state.value = RemoteState.Failed(tr(R.string.err_need_wifi_details)); return@launch }
             try {
                 val link = wifi.connect(s.wifiSsid.trim(), s.wifiPassword.trim()) { scope.launch { disconnect() } }
                 val cam = withContext(thread) {
@@ -105,7 +107,8 @@ class RemoteController(private val app: Application, private val scope: Coroutin
                 frames = 0; windowStart = now
             }
             val recording = (props[SonyProps.MOVIE_RECORDING]?.value ?: 0L) == 1L
-            _state.value = RemoteState.Live(cam.model, props, recording, fps)
+            // Disconnect may have happened during this round: then stay Off.
+            if (camera === cam) _state.value = RemoteState.Live(cam.model, props, recording, fps)
         }
     }
 

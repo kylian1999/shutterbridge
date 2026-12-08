@@ -20,6 +20,9 @@ Sony account or Sony app needed.
 - **Starts when the camera turns on** (Android 13+). The paired camera becomes a companion device, so
   Android starts Shutterbridge in the background when the camera turns on and stops it when it turns off.
   Nothing runs in the background otherwise.
+- **Wi-Fi details over Bluetooth** (newer cameras, untested). Cameras that can switch their Wi-Fi on over
+  Bluetooth (service `8000CC00`, characteristic `CC08`) hand over their network name and password, so there is
+  nothing to type. The ZV-E10 cannot: it returns an empty name, so there the details are entered once.
 - **Remote control with live view** (camera in *Smartphone Connect*). Set aperture, shutter speed, ISO,
   exposure compensation, white balance and focus mode. Take photos, and start or stop video recording.
 - **Map** of your route and your geotagged shots, by day (OpenStreetMap).

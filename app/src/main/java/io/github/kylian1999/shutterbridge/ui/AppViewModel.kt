@@ -194,10 +194,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun connectWifi() {
         if (camera != null) return
         if (remote.state.value !is RemoteState.Off) remote.disconnect()
-        val s = settings.state.value
-        if (s.wifiSsid.isBlank() || s.wifiPassword.isBlank()) return
         viewModelScope.launch {
             _camera.value = CameraState.Reading(0, viaWifi = true)
+            // Over Bluetooth the camera hands over its network details: nothing to type.
+            io.github.kylian1999.shutterbridge.geo.updateWifiFromCamera(settings)
+            val s = settings.state.value
+            if (s.wifiSsid.isBlank() || s.wifiPassword.isBlank()) {
+                _camera.value = CameraState.Failed(tr(R.string.err_need_wifi_details), viaWifi = true)
+                return@launch
+            }
             try {
                 val link = wifi.connect(s.wifiSsid.trim(), s.wifiPassword.trim()) {
                     viewModelScope.launch { if (camera?.viaWifi == true) disconnect() }

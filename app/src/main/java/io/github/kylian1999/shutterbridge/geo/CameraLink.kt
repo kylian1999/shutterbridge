@@ -25,6 +25,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 import java.time.ZoneId
 
 /** What the Bluetooth location link is doing, for the screens. */
@@ -102,6 +103,39 @@ class CameraLink(private val context: Context, address: String, private val send
         return true
     }
 
+    /**
+     * The camera's Wi-Fi network name and password, read over Bluetooth. Newer cameras switch
+     * their Wi-Fi on first; older ones (like the ZV-E10) only give them while their Wi-Fi is on
+     * (Send to Smartphone or Smartphone Connect). [done] gets null when that didn't work.
+     */
+    fun wifiCredentials(done: (Pair<String, String>?) -> Unit) {
+        val s = session?.takeIf { connected } ?: run { done(null); return }
+        val canSwitchOn = s.find(SonyBle.WIFI_ON) != null
+        val attempts = if (canSwitchOn) 20 else 2
+        fun read(attempt: Int) {
+            s.read(SonyBle.WIFI_SSID) { raw ->
+                val ssid = SonyBle.wifiText(raw)
+                if (ssid == null) {
+                    Log.i(TAG, "Wi-Fi name not available yet (${raw?.size ?: "read failed"})")
+                    if (attempt + 1 < attempts) main.postDelayed({ read(attempt + 1) }, 1000) else done(null)
+                    return@read
+                }
+                s.read(SonyBle.WIFI_PASSWORD) { pw ->
+                    val password = SonyBle.wifiText(pw)
+                    Log.i(TAG, "Wi-Fi details over Bluetooth: name ${ssid.length} chars, password ${password?.length ?: 0} chars")
+                    Diagnostics.note("bluetooth", "Wi-Fi handover: ${if (password != null) "ok" else "no password"}" +
+                        (if (canSwitchOn) " (CC08)" else ""))
+                    done(if (password != null) ssid to password else null)
+                }
+            }
+        }
+        if (canSwitchOn) s.write(SonyBle.WIFI_ON, byteArrayOf(1)) { ok -> Log.i(TAG, "Wi-Fi on: $ok"); read(0) }
+        else read(0)
+    }
+
+    /** Whether the camera can switch its Wi-Fi on over Bluetooth (newer cameras). */
+    val canSwitchWifiOn: Boolean get() = session?.find(SonyBle.WIFI_ON) != null
+
     /** Holds (true) or lets go of (false) the half press that focuses. */
     fun focus(down: Boolean): Boolean {
         val s = session?.takeIf { remote.value.available } ?: return false
@@ -160,6 +194,9 @@ class CameraLink(private val context: Context, address: String, private val send
     override fun onReady(session: GattSession) {
         Diagnostics.record("bluetooth", listOf("Camera: ${device.name ?: "?"}") + session.describe())
         connected = true
+        // Only to learn what older cameras report about their Wi-Fi; logged, not used yet.
+        session.enableNotify(SonyBle.WIFI_STATUS_OLD)
+        session.enableNotify(SonyBle.CAMERA_STATUS)
         if (session.hasService(SonyBle.REMOTE_SERVICE)) {
             session.enableNotify(SonyBle.REMOTE_STATUS) { ok -> Log.i(TAG, "Remote status notifications: $ok") }
             remote.value = BleRemote(available = true)
@@ -210,6 +247,10 @@ class CameraLink(private val context: Context, address: String, private val send
     }
 
     override fun onNotify(id: Int, value: ByteArray) {
+        if (id == SonyBle.WIFI_STATUS_OLD || id == SonyBle.CAMERA_STATUS) {
+            Log.i(TAG, "%04X: %s".format(id, value.joinToString(" ") { "%02x".format(it) }))
+            return
+        }
         if (id == SonyBle.REMOTE_STATUS && value.size >= 3 && value[0].toInt() == 0x02) {
             val on = value[2].toInt() and 0xFF == 0x20
             val r = remote.value
@@ -240,6 +281,18 @@ class CameraLink(private val context: Context, address: String, private val send
 
         val state = MutableStateFlow<LinkState>(LinkState.Off)
         val remote = MutableStateFlow(BleRemote())
+
+        /** Wi-Fi details from the connected camera, or null (not connected, Wi-Fi off, timeout). */
+        suspend fun wifiCredentials(): Pair<String, String>? {
+            val link = current ?: return null
+            return kotlinx.coroutines.withTimeoutOrNull(30_000) {
+                kotlinx.coroutines.suspendCancellableCoroutine { cont ->
+                    Handler(Looper.getMainLooper()).post {
+                        link.wifiCredentials { if (cont.isActive) cont.resumeWith(Result.success(it)) }
+                    }
+                }
+            }
+        }
 
         /** The running link, for the shutter buttons in the app and the widget. */
         @Volatile var current: CameraLink? = null
@@ -378,4 +431,25 @@ class CameraPairing(private val context: Context) {
     }
 
     fun reset() { stopScan(); cleanup(); _state.value = State.Idle }
+}
+
+
+/**
+ * Takes the camera's Wi-Fi name and password over Bluetooth, if the camera is connected and
+ * gives them, and remembers them. Returns true when they were updated.
+ */
+suspend fun updateWifiFromCamera(settings: io.github.kylian1999.shutterbridge.data.Settings): Boolean {
+    if (CameraLink.current == null) return false
+    // The link may still be connecting (camera just switched on): give it a moment.
+    kotlinx.coroutines.withTimeoutOrNull(8_000) {
+        CameraLink.state.first { it is LinkState.Connected || it is LinkState.Off || it is LinkState.Problem }
+    }
+    if (CameraLink.state.value !is LinkState.Connected) return false
+    // Older cameras (like the ZV-E10) can't switch Wi-Fi on over Bluetooth and, in practice,
+    // give no details then: with details already saved, don't make the user wait for them.
+    val s = settings.state.value
+    if (CameraLink.current?.canSwitchWifiOn != true && s.wifiSsid.isNotBlank() && s.wifiPassword.isNotBlank()) return false
+    val (ssid, password) = CameraLink.wifiCredentials() ?: return false
+    settings.update { it.copy(wifiSsid = ssid, wifiPassword = password) }
+    return true
 }

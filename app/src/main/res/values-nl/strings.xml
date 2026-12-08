@@ -173,7 +173,7 @@
     <string name="remote_mode_on_camera" formatted="false">De opnamestand verander je op de camera.</string>
     <string name="remote_placeholder" formatted="false">Livebeeld verschijnt hier</string>
     <string name="remote_step1" formatted="false">Op de camera: MENU → Netwerk → Smartphone Connect. De camera zet zijn wifi aan.</string>
-    <string name="remote_step2" formatted="false">Tik op Verbinden. De app gebruikt dezelfde netwerknaam en hetzelfde wachtwoord als bij importeren via wifi.</string>
+    <string name="remote_step2" formatted="false">Tik op Verbinden. Is de camera via Bluetooth gekoppeld, dan haalt de app de netwerkgegevens bij de camera op; anders gebruikt hij die van importeren via wifi.</string>
     <string name="remote_step3" formatted="false">Je ziet het livebeeld, stelt diafragma, sluitertijd, ISO en meer in, en maakt foto\'s of filmt.</string>
     <string name="remote_title" formatted="false">Bediening</string>
     <string name="retry" formatted="false">Opnieuw</string>
@@ -296,4 +296,6 @@
     <string name="ble_remote_ready">Klaar · %1$s</string>
     <string name="ble_remote_turn_on">Zet de camera aan</string>
     <string name="ble_remote_hint">Gebeurt er niets? Op de camera: MENU → Netwerk → Bluetooth-afstandsbediening: Aan.</string>
+    <string name="err_need_wifi_details">Nog geen wifi-gegevens. Start op de camera Naar smartphone verzenden of Smartphone Connect en probeer het opnieuw, of vul de netwerknaam en het wachtwoord in bij Importeren → wifi.</string>
+    <string name="wifi_step3_bluetooth">Tik op Verbinden. De app haalt de netwerknaam en het wachtwoord via Bluetooth bij de camera op.</string>
 </resources>

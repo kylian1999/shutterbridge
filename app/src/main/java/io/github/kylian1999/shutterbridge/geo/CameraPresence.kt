@@ -80,14 +80,42 @@ object CameraPresence {
         }
     }
 
-    /** Called by [CameraPresenceService]; starts or stops the camera session. */
+    private val main = android.os.Handler(android.os.Looper.getMainLooper())
+    private var pendingOff: Runnable? = null
+
+    /**
+     * Called by [CameraPresenceService]; starts or stops the camera session. Android reports the
+     * camera as gone now and then while it is connected (it stops advertising then), and often
+     * twice: so "off" only counts once the Bluetooth link has really been down for a while.
+     */
     internal fun onPresence(context: Context, address: String?, present: Boolean) {
-        val s = Settings(context).state.value
+        val app = context.applicationContext
+        val s = Settings(app).state.value
         if (address != null && !address.equals(s.bleAddress, ignoreCase = true)) return
-        Log.i(TAG, "Camera ${if (present) "turned on" else "turned off"}")
-        if (present && !s.autoStart) return
-        LocationService.cameraPresent(context, present)
+        Log.i(TAG, "Presence: camera ${if (present) "seen" else "gone"}")
+        if (present) {
+            pendingOff?.let { main.removeCallbacks(it) }
+            pendingOff = null
+            if (s.autoStart && !LocationService.cameraOn) LocationService.cameraPresent(app, true)
+            return
+        }
+        if (pendingOff != null) return
+        val check = object : Runnable {
+            override fun run() {
+                if (CameraLink.state.value is LinkState.Connected) {
+                    main.postDelayed(this, OFF_GRACE_MS) // still connected: the camera is on
+                    return
+                }
+                pendingOff = null
+                Log.i(TAG, "Camera turned off")
+                LocationService.cameraPresent(app, false)
+            }
+        }
+        pendingOff = check
+        main.postDelayed(check, OFF_GRACE_MS)
     }
+
+    private const val OFF_GRACE_MS = 45_000L
 }
 
 /** Android binds this while the paired camera is on (in range), and tells it when that changes. */

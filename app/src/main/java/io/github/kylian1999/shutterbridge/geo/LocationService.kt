@@ -237,6 +237,9 @@ class LocationService : Service(), LocationListener {
             if (cameraHere) start(context) else context.stopService(Intent(context, LocationService::class.java))
         }
 
+        /** True while the service runs because the paired camera is on. */
+        val cameraOn: Boolean get() = cameraHere && _active.value
+
         /** The paired camera turned on or off (from [CameraPresenceService]). */
         fun cameraPresent(context: Context, present: Boolean) {
             if (!present && !_active.value) { cameraHere = false; return }

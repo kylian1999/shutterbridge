@@ -157,7 +157,9 @@ private fun ConnectHelp(vm: AppViewModel) {
 @Composable
 private fun WifiCard(vm: AppViewModel) {
     val s by vm.settings.state.collectAsStateWithLifecycle()
-    var editing by remember { mutableStateOf(s.wifiSsid.isBlank() || s.wifiPassword.isBlank()) }
+    // With a camera paired over Bluetooth the details come from the camera itself.
+    val viaBluetooth = s.bleAddress.isNotBlank()
+    var editing by remember { mutableStateOf((s.wifiSsid.isBlank() || s.wifiPassword.isBlank()) && !viaBluetooth) }
     var ssid by remember { mutableStateOf(s.wifiSsid) }
     var password by remember { mutableStateOf(s.wifiPassword) }
 
@@ -193,7 +195,10 @@ private fun WifiCard(vm: AppViewModel) {
                     modifier = Modifier.fillMaxWidth(),
                 ) { Text(tr(R.string.wifi_save_connect)) }
             } else {
-                Step(3, tr(R.string.wifi_step3_connect, s.wifiSsid))
+                Step(3, when {
+                    viaBluetooth -> tr(R.string.wifi_step3_bluetooth)
+                    else -> tr(R.string.wifi_step3_connect, s.wifiSsid)
+                })
                 Button(onClick = vm::connectWifi, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Outlined.Wifi, null)
                     Spacer(Modifier.width(8.dp))

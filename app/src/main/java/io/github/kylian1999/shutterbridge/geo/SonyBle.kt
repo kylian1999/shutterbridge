@@ -30,6 +30,20 @@ object SonyBle {
     const val LOCK = 0xDD30 // newer firmware: write 1 before sending, 0 when done
     const val ENABLE = 0xDD31
     const val PAIR = 0xEE01
+    // Wi-Fi handover (service 8000CC00): the camera's own network name and password.
+    const val WIFI_STATUS_OLD = 0xCC05 // notify, older cameras (e.g. ZV-E10)
+    const val WIFI_SSID = 0xCC06 // read: 3-byte header, then ASCII; fails while Wi-Fi is off
+    const val WIFI_PASSWORD = 0xCC07 // read: same layout
+    const val WIFI_ON = 0xCC08 // write 01: newer cameras switch their Wi-Fi on
+    const val CAMERA_STATUS = 0xCC09 // notify/read, newer cameras: type-1 records carry the Wi-Fi state
+
+    /** A Wi-Fi name or password from CC06/CC07: ASCII after a 3-byte record header. */
+    fun wifiText(raw: ByteArray?): String? {
+        if (raw == null || raw.size <= 3) return null
+        val text = String(raw, 3, raw.size - 3, Charsets.US_ASCII).trimEnd('\u0000').trim()
+        return text.takeIf { it.isNotEmpty() && it.all { c -> c.code in 0x20..0x7E } }
+    }
+
     const val REMOTE_COMMAND = 0xFF01 // write: button presses
     const val REMOTE_STATUS = 0xFF02 // notify: 02 3F xx focus, 02 A0 xx shutter, 02 D5 xx recording (0x20 = on)
 

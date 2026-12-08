@@ -174,7 +174,7 @@
     <string name="remote_mode_on_camera" formatted="false">Change the shooting mode on the camera.</string>
     <string name="remote_placeholder" formatted="false">Live view appears here</string>
     <string name="remote_step1" formatted="false">On the camera: MENU → Network → Smartphone Connect. The camera turns on its Wi-Fi.</string>
-    <string name="remote_step2" formatted="false">Tap Connect. The app uses the same network name and password as for importing over Wi-Fi.</string>
+    <string name="remote_step2" formatted="false">Tap Connect. With the camera paired over Bluetooth the app gets the network details from the camera; otherwise it uses the ones from importing over Wi-Fi.</string>
     <string name="remote_step3" formatted="false">You see the live view, set aperture, shutter speed, ISO and more, and take photos or film.</string>
     <string name="remote_title" formatted="false">Remote</string>
     <string name="retry" formatted="false">Retry</string>
@@ -297,4 +297,6 @@
     <string name="ble_remote_ready">Ready · %1$s</string>
     <string name="ble_remote_turn_on">Turn the camera on</string>
     <string name="ble_remote_hint">Nothing happens? On the camera: MENU → Network → Bluetooth Rmt Ctrl: On.</string>
+    <string name="err_need_wifi_details">No Wi-Fi details yet. Start Send to Smartphone or Smartphone Connect on the camera and try again, or enter the network name and password under Import → Wi-Fi.</string>
+    <string name="wifi_step3_bluetooth">Tap Connect. The app gets the network name and password from the camera over Bluetooth.</string>
 </resources>
