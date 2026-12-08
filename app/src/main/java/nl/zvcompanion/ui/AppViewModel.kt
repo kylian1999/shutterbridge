@@ -22,8 +22,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import nl.zvcompanion.camera.CameraFile
+import nl.zvcompanion.camera.CameraSource
 import nl.zvcompanion.camera.MediaKind
 import nl.zvcompanion.camera.MtpCamera
+import nl.zvcompanion.camera.WifiCamera
+import nl.zvcompanion.camera.WifiLink
 import nl.zvcompanion.data.ImportedStore
 import nl.zvcompanion.data.Settings
 import nl.zvcompanion.geo.LocationService
@@ -37,9 +40,9 @@ import java.util.concurrent.atomic.AtomicBoolean
 sealed interface CameraState {
     data object NoCamera : CameraState
     data object WaitingForPermission : CameraState
-    data class Reading(val count: Int) : CameraState
-    data class Ready(val model: String, val files: List<CameraFile>) : CameraState
-    data class Failed(val message: String) : CameraState
+    data class Reading(val count: Int, val viaWifi: Boolean = false) : CameraState
+    data class Ready(val model: String, val files: List<CameraFile>, val viaWifi: Boolean = false) : CameraState
+    data class Failed(val message: String, val viaWifi: Boolean = false) : CameraState
 }
 
 sealed interface ImportState {
@@ -54,7 +57,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val usb = app.getSystemService(UsbManager::class.java)
     /** All camera calls go through this one thread: MTP does not allow parallel requests. */
     private val cameraThread = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
-    private var camera: MtpCamera? = null
+    private var camera: CameraSource? = null
+    private val wifi = WifiLink(app)
 
     val settings = Settings(app)
     val imported = ImportedStore(app)
@@ -83,7 +87,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                     _camera.value = CameraState.Failed("Geen toestemming voor de USB-verbinding. Tik op Opnieuw.")
                 }
                 UsbManager.ACTION_USB_DEVICE_ATTACHED -> device?.let { onDeviceAttached(it) }
-                UsbManager.ACTION_USB_DEVICE_DETACHED -> if (device != null && device == camera?.device) disconnect()
+                UsbManager.ACTION_USB_DEVICE_DETACHED ->
+                    if (device != null && device == (camera as? MtpCamera)?.device) disconnect()
             }
         }
     }
@@ -144,16 +149,57 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch { loadFiles(cam) }
     }
 
-    private suspend fun loadFiles(cam: MtpCamera) {
-        _camera.value = CameraState.Reading(0)
+    /** Joins the camera's Wi-Fi network and opens a PTP/IP session. */
+    fun connectWifi() {
+        if (camera != null) return
+        val s = settings.state.value
+        if (s.wifiSsid.isBlank() || s.wifiPassword.isBlank()) return
+        viewModelScope.launch {
+            _camera.value = CameraState.Reading(0, viaWifi = true)
+            try {
+                val link = wifi.connect(s.wifiSsid.trim(), s.wifiPassword.trim()) {
+                    viewModelScope.launch { if (camera?.viaWifi == true) disconnect() }
+                }
+                android.util.Log.i("ZVCompanion", "Camera network up, camera at ${link.cameraAddress}")
+                val cam = withContext(cameraThread) {
+                    // Retry briefly: the camera's server can need a moment after the network is up.
+                    var last: Exception? = null
+                    repeat(3) { attempt ->
+                        try {
+                            return@withContext WifiCamera.open(link.network.socketFactory, link.cameraAddress)
+                        } catch (e: Exception) {
+                            android.util.Log.w("ZVCompanion", "Wi-Fi camera open failed (attempt ${attempt + 1})", e)
+                            last = e
+                            Thread.sleep(1000L * (attempt + 1))
+                        }
+                    }
+                    throw last!!
+                }
+                camera = cam
+                loadFiles(cam)
+            } catch (e: Exception) {
+                android.util.Log.w("ZVCompanion", "Wi-Fi connect failed", e)
+                wifi.release()
+                _camera.value = CameraState.Failed(e.message ?: "Verbinden via wifi mislukt", viaWifi = true)
+            }
+        }
+    }
+
+    fun disconnectWifi() {
+        if (camera?.viaWifi == true) disconnect() else wifi.release()
+        _camera.value = CameraState.NoCamera
+    }
+
+    private suspend fun loadFiles(cam: CameraSource) {
+        _camera.value = CameraState.Reading(0, cam.viaWifi)
         try {
             val files = withContext(cameraThread) {
-                cam.listFiles { n -> if (n % 10 == 0) _camera.value = CameraState.Reading(n) }
+                cam.listFiles { n -> if (n % 10 == 0) _camera.value = CameraState.Reading(n, cam.viaWifi) }
             }
             _selection.value = emptySet()
-            _camera.value = CameraState.Ready(cam.model, files)
+            _camera.value = CameraState.Ready(cam.model, files, cam.viaWifi)
         } catch (e: Exception) {
-            _camera.value = CameraState.Failed("Bestanden lezen mislukt: ${e.message}")
+            _camera.value = CameraState.Failed("Bestanden lezen mislukt: ${e.message}", cam.viaWifi)
         }
     }
 
@@ -164,7 +210,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         thumbs.evictAll()
         _selection.value = emptySet()
         _camera.value = CameraState.NoCamera
-        viewModelScope.launch(cameraThread) { cam?.close() }
+        viewModelScope.launch(cameraThread) {
+            cam?.close()
+            if (cam?.viaWifi == true) wifi.release()
+        }
     }
 
     suspend fun thumbnail(file: CameraFile): ImageBitmap? {
@@ -266,6 +315,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     override fun onCleared() {
         getApplication<Application>().unregisterReceiver(receiver)
         camera?.close()
+        wifi.release()
         cameraThread.close()
     }
 

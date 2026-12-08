@@ -13,6 +13,9 @@ data class AppSettings(
     val importRaw: Boolean = true,
     val hideImported: Boolean = false,
     val tracking: Boolean = false,
+    /** The camera's Wi-Fi network, as shown on its "Send to Smartphone" screen. */
+    val wifiSsid: String = "",
+    val wifiPassword: String = "",
 )
 
 class Settings(context: Context) {
@@ -27,6 +30,8 @@ class Settings(context: Context) {
         importRaw = prefs.getBoolean("importRaw", true),
         hideImported = prefs.getBoolean("hideImported", false),
         tracking = prefs.getBoolean("tracking", false),
+        wifiSsid = prefs.getString("wifiSsid", "")!!,
+        wifiPassword = prefs.getString("wifiPassword", "")!!,
     )
 
     fun update(change: (AppSettings) -> AppSettings) {
@@ -38,6 +43,8 @@ class Settings(context: Context) {
             .putBoolean("importRaw", s.importRaw)
             .putBoolean("hideImported", s.hideImported)
             .putBoolean("tracking", s.tracking)
+            .putString("wifiSsid", s.wifiSsid)
+            .putString("wifiPassword", s.wifiPassword)
             .apply()
         _state.value = s
     }

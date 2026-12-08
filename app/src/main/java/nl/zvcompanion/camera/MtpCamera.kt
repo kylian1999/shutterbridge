@@ -48,15 +48,17 @@ class MtpCamera private constructor(
     val device: UsbDevice,
     private val connection: UsbDeviceConnection,
     private val mtp: MtpDevice,
-) : Closeable, FileSource {
+) : CameraSource {
 
-    val model: String =
+    override val viaWifi: Boolean get() = false
+
+    override val model: String =
         mtp.deviceInfo?.model?.takeIf { it.isNotBlank() } ?: device.productName ?: "Camera"
 
     private var partialReadWorks: Boolean? = null
 
     /** Lists all photos and videos on every card. */
-    fun listFiles(onProgress: (Int) -> Unit): List<CameraFile> {
+    override fun listFiles(onProgress: (Int) -> Unit): List<CameraFile> {
         val infos = HashMap<Int, MtpObjectInfo>()
         val visited = HashSet<Int>()
         var seen = 0
@@ -127,7 +129,7 @@ class MtpCamera private constructor(
     }
 
     /** JPEG thumbnail bytes, or null if the camera has none. */
-    fun thumbnail(file: CameraFile): ByteArray? = try {
+    override fun thumbnail(file: CameraFile): ByteArray? = try {
         if (file.thumbHandle != null) {
             val info = mtp.getObjectInfo(file.thumbHandle)
             info?.let { mtp.getObject(file.thumbHandle, it.compressedSize) }

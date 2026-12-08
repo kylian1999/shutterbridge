@@ -35,6 +35,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.material.icons.outlined.Wifi
+import androidx.compose.material.icons.outlined.WifiOff
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -44,11 +45,14 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -68,7 +72,7 @@ import nl.zvcompanion.camera.MediaKind
 fun CameraScreen(vm: AppViewModel) {
     val state by vm.cameraState.collectAsStateWithLifecycle()
     when (val s = state) {
-        CameraState.NoCamera -> ConnectHelp(onRetry = vm::findCamera)
+        CameraState.NoCamera -> ConnectHelp(vm)
         CameraState.WaitingForPermission -> Centered {
             CircularProgressIndicator()
             Spacer(Modifier.height(16.dp))
@@ -78,14 +82,29 @@ fun CameraScreen(vm: AppViewModel) {
         is CameraState.Reading -> Centered {
             CircularProgressIndicator()
             Spacer(Modifier.height(16.dp))
-            Text(if (s.count == 0) "Verbinden met de camera…" else "Kaart lezen… ${s.count} items")
+            Text(
+                when {
+                    s.count > 0 -> "Kaart lezen… ${s.count} items"
+                    s.viaWifi -> "Verbinden met de camera via wifi…"
+                    else -> "Verbinden met de camera…"
+                }
+            )
+            if (s.viaWifi && s.count == 0) {
+                Spacer(Modifier.height(8.dp))
+                Text("Sta de verbinding toe als Android erom vraagt.", color = Muted, fontSize = 13.sp)
+            }
         }
         is CameraState.Failed -> Centered {
             Icon(Icons.Outlined.ErrorOutline, null, tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(48.dp))
             Spacer(Modifier.height(12.dp))
             Text(s.message, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 32.dp))
             Spacer(Modifier.height(16.dp))
-            Button(onClick = vm::reload) { Text("Opnieuw") }
+            if (s.viaWifi) {
+                Button(onClick = vm::connectWifi) { Text("Opnieuw via wifi") }
+                TextButton(onClick = vm::disconnectWifi) { Text("Terug") }
+            } else {
+                Button(onClick = vm::reload) { Text("Opnieuw") }
+            }
         }
         is CameraState.Ready -> Gallery(vm, s)
     }
@@ -101,7 +120,8 @@ private fun Centered(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun ConnectHelp(onRetry: () -> Unit) {
+private fun ConnectHelp(vm: AppViewModel) {
+    val onRetry = vm::findCamera
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -129,14 +149,57 @@ private fun ConnectHelp(onRetry: () -> Unit) {
                 }
             }
         }
-        Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
-            Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(Icons.Outlined.Wifi, Muted)
+        WifiCard(vm)
+    }
+}
+
+@Composable
+private fun WifiCard(vm: AppViewModel) {
+    val s by vm.settings.state.collectAsStateWithLifecycle()
+    var editing by remember { mutableStateOf(s.wifiSsid.isBlank() || s.wifiPassword.isBlank()) }
+    var ssid by remember { mutableStateOf(s.wifiSsid) }
+    var password by remember { mutableStateOf(s.wifiPassword) }
+
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconBadge(Icons.Outlined.Wifi, Accent)
                 Spacer(Modifier.width(14.dp))
                 Column {
-                    Text("Via wifi", style = MaterialTheme.typography.titleMedium)
-                    Text("Komt in een volgende versie", color = Muted, fontSize = 13.sp)
+                    Text("Of via wifi", style = MaterialTheme.typography.titleMedium)
+                    Text("Zonder kabel; langzamer dan USB", color = Muted, fontSize = 13.sp)
                 }
+            }
+            Step(1, "Druk op de camera op ▶ (afspelen) en dan op de verzendknop. " +
+                "Of: MENU → Netwerk → Naar smartphone verzenden.")
+            Step(2, "Kies een paar beelden en bevestig. De camera toont nu een netwerknaam en wachtwoord.")
+            if (editing) {
+                Step(3, "Vul die hier één keer in; de app onthoudt ze.")
+                OutlinedTextField(
+                    value = ssid, onValueChange = { ssid = it }, singleLine = true,
+                    label = { Text("Netwerknaam (DIRECT-…:ZV-E10)") }, modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = password, onValueChange = { password = it }, singleLine = true,
+                    label = { Text("Wachtwoord") }, modifier = Modifier.fillMaxWidth(),
+                )
+                Button(
+                    onClick = {
+                        vm.settings.update { it.copy(wifiSsid = ssid.trim(), wifiPassword = password.trim()) }
+                        editing = false
+                        vm.connectWifi()
+                    },
+                    enabled = ssid.isNotBlank() && password.length >= 8,
+                    modifier = Modifier.fillMaxWidth(),
+                ) { Text("Opslaan en verbinden") }
+            } else {
+                Step(3, "Tik op Verbinden. Netwerk: ${s.wifiSsid}")
+                Button(onClick = vm::connectWifi, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Outlined.Wifi, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Verbinden via wifi")
+                }
+                TextButton(onClick = { editing = true }) { Text("Netwerk wijzigen") }
             }
         }
     }
@@ -181,10 +244,14 @@ private fun Gallery(vm: AppViewModel, ready: CameraState.Ready) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(Ok))
                     Spacer(Modifier.width(6.dp))
-                    Text("Verbonden via USB · ${ready.files.size} bestanden", color = Muted, fontSize = 13.sp)
+                    Text(
+                        "Verbonden via ${if (ready.viaWifi) "wifi" else "USB"} · ${ready.files.size} bestanden",
+                        color = Muted, fontSize = 13.sp,
+                    )
                 }
             }
             IconButton(onClick = vm::reload) { Icon(Icons.Outlined.Refresh, "Vernieuwen") }
+            if (ready.viaWifi) IconButton(onClick = vm::disconnectWifi) { Icon(Icons.Outlined.WifiOff, "Wifi verbreken") }
         }
 
         LazyRow(
