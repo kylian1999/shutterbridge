@@ -1,0 +1,215 @@
+package nl.zvcompanion.camera
+
+import android.hardware.usb.UsbConstants
+import android.hardware.usb.UsbDevice
+import android.hardware.usb.UsbDeviceConnection
+import android.hardware.usb.UsbManager
+import android.mtp.MtpConstants
+import android.mtp.MtpDevice
+import android.mtp.MtpObjectInfo
+import android.os.ParcelFileDescriptor
+import android.system.Os
+import java.io.Closeable
+import java.io.FileOutputStream
+import java.io.IOException
+import java.util.ArrayDeque
+import java.util.concurrent.CancellationException
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.concurrent.thread
+import kotlin.math.min
+
+enum class MediaKind { PHOTO, RAW, VIDEO }
+
+data class CameraFile(
+    val handle: Int,
+    val name: String,
+    val size: Long,
+    /** Capture time as reported by the camera (camera clock, read in the phone's time zone). */
+    val captureTime: Long,
+    val kind: MediaKind,
+    /** Separate thumbnail file on the card (Sony stores video thumbnails in M4ROOT/THMBNL). */
+    val thumbHandle: Int?,
+) {
+    /** Identifies a file across sessions, to remember what was already imported. */
+    val key: String get() = "$name|$size|$captureTime"
+    val extension: String get() = name.substringAfterLast('.', "").uppercase()
+}
+
+/** Something files can be copied from: the camera over USB now, Wi-Fi later. */
+interface FileSource {
+    fun download(file: CameraFile, target: ParcelFileDescriptor, cancelled: AtomicBoolean, onProgress: (Long) -> Unit)
+}
+
+/**
+ * A camera connected over USB in MTP mode. Not thread-safe: call it from one thread only.
+ */
+class MtpCamera private constructor(
+    val device: UsbDevice,
+    private val connection: UsbDeviceConnection,
+    private val mtp: MtpDevice,
+) : Closeable, FileSource {
+
+    val model: String =
+        mtp.deviceInfo?.model?.takeIf { it.isNotBlank() } ?: device.productName ?: "Camera"
+
+    private var partialReadWorks: Boolean? = null
+
+    /** Lists all photos and videos on every card. */
+    fun listFiles(onProgress: (Int) -> Unit): List<CameraFile> {
+        val infos = HashMap<Int, MtpObjectInfo>()
+        val visited = HashSet<Int>()
+        var seen = 0
+
+        for (storageId in mtp.storageIds ?: IntArray(0)) {
+            // 0xFFFFFFFF = objects in the storage root; some devices only answer to 0.
+            var roots = mtp.getObjectHandles(storageId, 0, ROOT) ?: IntArray(0)
+            if (roots.isEmpty()) roots = mtp.getObjectHandles(storageId, 0, 0) ?: IntArray(0)
+
+            val queue = ArrayDeque<Pair<Int, Int>>() // handle to depth
+            roots.forEach { queue.add(it to 0) }
+            while (queue.isNotEmpty()) {
+                val (handle, depth) = queue.removeFirst()
+                if (!visited.add(handle)) continue
+                val info = mtp.getObjectInfo(handle) ?: continue
+                infos[handle] = info
+                onProgress(++seen)
+                if (info.format == MtpConstants.FORMAT_ASSOCIATION) {
+                    if (depth < MAX_DEPTH && info.name.uppercase() !in SKIPPED_FOLDERS) {
+                        mtp.getObjectHandles(storageId, 0, handle)?.forEach { queue.add(it to depth + 1) }
+                    }
+                }
+            }
+        }
+
+        // Video thumbnails: M4ROOT/THMBNL/C0001T01.JPG belongs to M4ROOT/CLIP/C0001.MP4
+        val videoThumbs = HashMap<String, Int>()
+        for ((handle, info) in infos) {
+            val parent = infos[info.parent]?.name?.uppercase()
+            val name = info.name.uppercase()
+            if (parent == "THMBNL" && name.endsWith("T01.JPG")) {
+                videoThumbs[name.removeSuffix("T01.JPG")] = handle
+            }
+        }
+
+        return infos.mapNotNull { (handle, info) ->
+            if (info.format == MtpConstants.FORMAT_ASSOCIATION) return@mapNotNull null
+            if (infos[info.parent]?.name?.uppercase() == "THMBNL") return@mapNotNull null
+            val ext = info.name.substringAfterLast('.', "").uppercase()
+            val kind = when (ext) {
+                "JPG", "JPEG", "HIF", "HEIF" -> MediaKind.PHOTO
+                "ARW" -> MediaKind.RAW
+                "MP4", "MOV", "MTS" -> MediaKind.VIDEO
+                else -> return@mapNotNull null
+            }
+            val time = info.dateCreated.takeIf { it > 0 } ?: info.dateModified
+            CameraFile(
+                handle = handle,
+                name = info.name,
+                size = info.compressedSizeLong,
+                captureTime = time,
+                kind = kind,
+                thumbHandle = if (kind == MediaKind.VIDEO)
+                    videoThumbs[info.name.substringBeforeLast('.').uppercase()] else null,
+            )
+        }.sortedByDescending { it.captureTime }
+    }
+
+    /** JPEG thumbnail bytes, or null if the camera has none. */
+    fun thumbnail(file: CameraFile): ByteArray? = try {
+        if (file.thumbHandle != null) {
+            val info = mtp.getObjectInfo(file.thumbHandle)
+            info?.let { mtp.getObject(file.thumbHandle, it.compressedSize) }
+        } else {
+            mtp.getThumbnail(file.handle)
+        }
+    } catch (e: Exception) {
+        null
+    }
+
+    /**
+     * Copies [file] to [target], reporting the bytes written so far. Reads in parts so that
+     * progress can be shown; falls back to a single transfer if the camera does not support that.
+     */
+    override fun download(
+        file: CameraFile,
+        target: ParcelFileDescriptor,
+        cancelled: AtomicBoolean,
+        onProgress: (Long) -> Unit,
+    ) {
+        if (file.size in 1 until MAX_PARTIAL_OFFSET && partialReadWorks != false) {
+            val out = FileOutputStream(target.fileDescriptor)
+            val buffer = ByteArray(CHUNK)
+            var offset = 0L
+            try {
+                while (offset < file.size) {
+                    if (cancelled.get()) throw CancellationException()
+                    val want = min(CHUNK.toLong(), file.size - offset)
+                    val read = mtp.getPartialObject(file.handle, offset, want, buffer)
+                    if (read <= 0) throw IOException("Lezen van ${file.name} mislukt")
+                    out.write(buffer, 0, read.toInt())
+                    offset += read
+                    onProgress(offset)
+                }
+                out.flush()
+                partialReadWorks = true
+                return
+            } catch (e: IOException) {
+                // Nothing written yet: the camera does not support partial reads. Try in one go.
+                if (offset > 0 || partialReadWorks == true) throw e
+                partialReadWorks = false
+            }
+        }
+
+        // One transfer: watch the file grow to show progress.
+        val done = AtomicBoolean(false)
+        val watcher = thread(isDaemon = true) {
+            while (!done.get()) {
+                runCatching { onProgress(Os.fstat(target.fileDescriptor).st_size) }
+                Thread.sleep(300)
+            }
+        }
+        val ok = try {
+            mtp.importFile(file.handle, target)
+        } finally {
+            done.set(true)
+            watcher.join(500)
+        }
+        if (!ok) throw IOException("Overzetten van ${file.name} mislukt")
+        onProgress(file.size)
+    }
+
+    override fun close() {
+        runCatching { mtp.close() }
+        runCatching { connection.close() }
+    }
+
+    companion object {
+        const val SONY_VENDOR_ID = 0x054C
+        private const val ROOT = -1 // 0xFFFFFFFF
+        private const val MAX_DEPTH = 6
+        private const val CHUNK = 4 * 1024 * 1024
+        private const val MAX_PARTIAL_OFFSET = 0xFFFFFFFFL // GetPartialObject uses 32-bit offsets
+        /** Proxy clips, database and system folders that hold nothing to import. */
+        private val SKIPPED_FOLDERS = setOf("SUB", "AVF_INFO", "GENERAL", "MISC", "CUEUP", "TAKE", "SONY")
+
+        fun isCamera(device: UsbDevice): Boolean =
+            device.vendorId == SONY_VENDOR_ID ||
+                (0 until device.interfaceCount).any {
+                    device.getInterface(it).interfaceClass == UsbConstants.USB_CLASS_STILL_IMAGE
+                }
+
+        fun open(usb: UsbManager, device: UsbDevice): MtpCamera {
+            val connection = usb.openDevice(device)
+                ?: throw IOException("De USB-verbinding kon niet worden geopend.")
+            val mtp = MtpDevice(device)
+            if (!mtp.open(connection)) {
+                connection.close()
+                throw IOException(
+                    "De camera reageert niet. Zet op de camera de USB-verbinding op MTP " +
+                        "en sluit hem opnieuw aan."
+                )
+            }
+            return MtpCamera(device, connection, mtp)
+        }
+    }
+}
