@@ -129,7 +129,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun onDeviceAttached(device: UsbDevice) {
-        if (!MtpCamera.isCamera(device) || camera != null) return
+        if (!MtpCamera.isCamera(device) || camera != null || connecting) return
         if (usb.hasPermission(device)) {
             connect(device)
         } else {
@@ -141,15 +141,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /**
+     * True while a USB connection is being opened. Plugging in sends both the attach broadcast
+     * and the activity intent; without this they would open the camera twice at once.
+     */
+    private var connecting = false
+
     private fun connect(device: UsbDevice) {
+        if (connecting || camera != null) return
+        connecting = true
         viewModelScope.launch {
             _camera.value = CameraState.Reading(0)
             try {
                 val cam = withContext(cameraThread) { MtpCamera.open(usb, device) }
                 camera = cam
+                connecting = false
                 loadFiles(cam)
             } catch (e: Exception) {
                 _camera.value = CameraState.Failed(e.message ?: "Verbinden mislukt")
+            } finally {
+                connecting = false
             }
         }
     }

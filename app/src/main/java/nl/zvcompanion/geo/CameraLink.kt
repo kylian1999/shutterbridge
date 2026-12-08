@@ -120,10 +120,20 @@ class CameraLink(private val context: Context, address: String) : GattSession.Li
             timeZoneFields = config == null || SonyBle.wantsTimeZone(config)
             Log.i(TAG, "Config ${config?.joinToString(" ") { "%02x".format(it) }} → time zone fields $timeZoneFields")
         }
-        // Newer firmware wants the location function locked and enabled first; older
-        // firmware has no such characteristics and the writes are skipped.
-        session.write(SonyBle.LOCK, byteArrayOf(1))
-        session.write(SonyBle.ENABLE, byteArrayOf(1)) {
+        Log.i(TAG, "Lock/enable present: ${session.find(SonyBle.LOCK) != null}/${session.find(SonyBle.ENABLE) != null}")
+        lockAndEnable(session)
+    }
+
+    /**
+     * Newer firmware wants the location function locked and enabled before it uses the
+     * positions; older firmware has no such characteristics and the writes are skipped.
+     * The camera refuses the lock while Location Info Link is off, so this is repeated when
+     * the camera reports that the link was switched on.
+     */
+    private fun lockAndEnable(session: GattSession) {
+        session.write(SonyBle.LOCK, byteArrayOf(1)) { ok -> Log.i(TAG, "Lock: $ok") }
+        session.write(SonyBle.ENABLE, byteArrayOf(1)) { ok ->
+            Log.i(TAG, "Enable: $ok")
             ready = true
             lastSent = 0
             publish()
@@ -139,8 +149,12 @@ class CameraLink(private val context: Context, address: String) : GattSession.Li
     override fun onNotify(id: Int, value: ByteArray) {
         // 03 01 02 01 = location link switched on on the camera, ... 00 = off
         if (id == SonyBle.STATUS && value.size >= 4) {
-            linkOnCamera = value[3].toInt() != 0
+            val on = value[3].toInt() != 0
+            Log.i(TAG, "Camera location link ${if (on) "on" else "off"}")
+            val switchedOn = on && linkOnCamera != true
+            linkOnCamera = on
             publish()
+            if (switchedOn) session?.let { lockAndEnable(it) }
         }
     }
 

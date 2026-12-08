@@ -202,6 +202,7 @@ class MtpCamera private constructor(
             free += info.freeSpace
             capacity += info.maxCapacity
         }
+        Log.i(TAG, "Status: battery $batteryPercent, free $free of $capacity")
         return CameraStatus(batteryPercent, free.takeIf { capacity > 0 }, capacity.takeIf { it > 0 })
     }
 
@@ -244,8 +245,10 @@ class MtpCamera private constructor(
                     ?: throw IOException("De USB-verbinding kon niet worden geopend.")
                 recoverPipes(connection, device)
                 if (attempt == 1 && battery == null) {
+                    // Right after a reset the camera can refuse the first transfer; try twice.
                     battery = runCatching { readBattery(connection, device) }
-                        .onFailure { Log.w(TAG, "Battery read failed", it) }.getOrNull() ?: -1
+                        .recoverCatching { Thread.sleep(300); recoverPipes(connection, device); readBattery(connection, device) }
+                        .onFailure { Log.w(TAG, "Battery read failed: ${it.message}") }.getOrNull() ?: -1
                     Log.i(TAG, "Battery: $battery")
                     recoverPipes(connection, device) // leave no session behind for MtpDevice
                 }
