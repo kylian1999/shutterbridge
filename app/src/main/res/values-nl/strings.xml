@@ -197,7 +197,7 @@
     <string name="selected" formatted="false">Geselecteerd</string>
     <string name="selection_clear" formatted="false">Selectie wissen</string>
     <string name="settings_about" formatted="false">Over</string>
-    <string name="settings_about_text">ZV Companion %1$s · importeren via USB en wifi, bediening met livebeeld, locatie via Bluetooth</string>
+    <string name="settings_about_text">Shutterbridge %1$s · importeren via USB en wifi, bediening met livebeeld, locatie via Bluetooth</string>
     <string name="settings_clock" formatted="false">Correctie cameraklok</string>
     <string name="settings_clock_reset" formatted="false">Terug naar 0</string>
     <string name="settings_clock_sub" formatted="false">Loopt de camera achter, tel er minuten bij op. Loopt hij voor, trek ze eraf. De tijdzone hoef je niet te corrigeren: die volgt je locatie op de route, en zonder route geldt de tijdzone van je telefoon.</string>
@@ -229,7 +229,7 @@
     <string name="usb_permission_again" formatted="false">Opnieuw vragen</string>
     <string name="usb_step1" formatted="false">Zet op de camera: MENU → Netwerk → USB-verbinding → MTP. (Bij sommige firmware staat het onder Instellingen → USB.)</string>
     <string name="usb_step2" formatted="false">Verbind de camera met een USB-C-kabel met je telefoon en zet de camera aan.</string>
-    <string name="usb_step3" formatted="false">Kies \"ZV Companion\" als Android vraagt welke app moet openen. Vink \"Altijd\" aan, dan opent de app voortaan vanzelf.</string>
+    <string name="usb_step3" formatted="false">Kies \"Shutterbridge\" als Android vraagt welke app moet openen. Vink \"Altijd\" aan, dan opent de app voortaan vanzelf.</string>
     <string name="usb_sub" formatted="false">Snel en betrouwbaar, ook voor grote 4K-video\'s</string>
     <string name="usb_title" formatted="false">Sluit je camera aan via USB</string>
     <string name="via_wifi" formatted="false">wifi</string>
@@ -264,7 +264,7 @@
     <string name="wifi_disconnect" formatted="false">Wifi verbreken</string>
     <string name="wifi_password" formatted="false">Wachtwoord</string>
     <string name="wifi_save_connect" formatted="false">Opslaan en verbinden</string>
-    <string name="wifi_ssid" formatted="false">Netwerknaam (DIRECT-…:ZV-E10)</string>
+    <string name="wifi_ssid" formatted="false">Netwerknaam (DIRECT-xxxx:model)</string>
     <string name="wifi_step1" formatted="false">Druk op de camera op ▶ (afspelen) en dan op de verzendknop. Of: MENU → Netwerk → Naar smartphone verzenden.</string>
     <string name="wifi_step2" formatted="false">Kies een paar beelden en bevestig. De camera toont nu een netwerknaam en wachtwoord.</string>
     <string name="wifi_step3_connect">Tik op Verbinden. Netwerk: %1$s</string>
@@ -272,4 +272,10 @@
     <string name="wifi_sub" formatted="false">Zonder kabel; langzamer dan USB</string>
     <string name="wifi_title" formatted="false">Of via wifi</string>
     <string name="yesterday" formatted="false">Gisteren</string>
+    <string name="err_wifi_protocol_unsupported">Deze camera biedt (nog) niet het wifi-protocol dat Shutterbridge gebruikt. Deel een camerarapport via Instellingen, dan kan ondersteuning worden toegevoegd.</string>
+    <string name="settings_compat">Camera-ondersteuning</string>
+    <string name="settings_report">Camerarapport delen</string>
+    <string name="settings_report_sub">Wat je camera ondersteunt, om meer camera\'s te kunnen ondersteunen. Zonder serienummers, adressen of wachtwoorden.</string>
+    <string name="settings_report_empty">Verbind eerst een camera (USB, wifi of Bluetooth).</string>
+    <string name="action_share">Delen</string>
 </resources>

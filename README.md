@@ -1,15 +1,15 @@
-# ZV Companion
+# Shutterbridge
 
 An open-source Android companion app for the **Sony ZV-E10**. It imports photos and videos,
 works as a remote control with live view, and sends your phone's location to the camera. No
 Sony account or Sony app needed.
 
-> Not affiliated with or endorsed by Sony. "Sony" and "ZV-E10" are trademarks of Sony Group Corporation.
+> Not affiliated with or endorsed by Sony. "Sony", "Alpha" and the camera model names are trademarks of Sony Group Corporation.
 
 ## Features
 
 - **Import over USB (MTP) or Wi-Fi.** Browse the card by day, see what is new, and import JPG, RAW (ARW)
-  and MP4 files. New files land in `DCIM/ZV-E10`; RAW files go to `Documents/ZV-E10 RAW`.
+  and MP4 files. New files land in `DCIM/<model>` (for example `DCIM/ZV-E10`); RAW files go to `Documents/<model> RAW`.
 - **Geotagging.** The app can record your route while you shoot. On import it writes the
   location into JPG EXIF data and MP4 files, and saves an `.xmp` sidecar next to each RAW file.
   It uses the time zone of the place where you were.
@@ -25,7 +25,26 @@ Sony account or Sony app needed.
 ## Requirements
 
 - Android 10 (API 29) or newer.
-- A Sony ZV-E10. Other Sony cameras that speak the same protocols may work, but are untested.
+- A Sony camera with USB (MTP), Wi-Fi and/or Bluetooth; see below.
+
+## Camera support
+
+Sony uses the same protocols across many models, so much more than the ZV-E10 should work. Only
+the ZV-E10 has been tested so far. **Have another Sony camera? Please help:** connect it, then go to
+Settings → *Share camera report* and attach the report to a
+[camera report issue](../../issues/new?template=camera-report.yml). The report says which
+operations, settings and Bluetooth services your camera offers. It contains no serial numbers,
+addresses, network names or passwords.
+
+| Camera | USB import | Wi-Fi import | Remote + live view | Location over Bluetooth |
+|---|---|---|---|---|
+| ZV-E10 (firmware 2.00) | ✅ tested | ✅ tested | ✅ tested | ✅ tested |
+| Imaging Edge Mobile models, about 2018–2021 (ZV-1, a6100, a6400, a6600, a7 III, a7R III/IV, a7C, a9, RX100 VI/VII) | likely | likely | likely | likely |
+| Creators' App models, 2021 and later (a7 IV, a6700, ZV-E10 II, ZV-E1, FX30, a7C II, a1) | likely | unknown | unknown | likely |
+| Older models with PlayMemories apps (a6000, a7 II, RX100 III–V) | likely | ❌ different protocol | ❌ different protocol | ❌ no Bluetooth location |
+
+"Likely" means the model uses the same protocol family as the ZV-E10, but nobody has
+tested it with Shutterbridge yet.
 
 ## Building
 
@@ -58,7 +77,7 @@ The build needs JDK 17 and the Android SDK (set `sdk.dir` in `local.properties` 
   - Location service `8000DD00-…`: the app writes 95-byte location packets to `DD11`, after the lock and enable writes on `DD30`/`DD31` (where the camera has them).
   - Pairing service `8000EE00-…`.
 
-Wireless deleting is not possible on the ZV-E10: the camera opens the card read-only over Wi-Fi.
+Deleting files over Wi-Fi is not possible on the ZV-E10: the camera opens the card read-only over Wi-Fi.
 
 ## Privacy
 

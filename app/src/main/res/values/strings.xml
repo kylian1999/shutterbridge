@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">ZV Companion</string>
+    <string name="app_name" translatable="false">Shutterbridge</string>
     <string name="action_cancel" formatted="false">Cancel</string>
     <string name="action_clear" formatted="false">Clear</string>
     <string name="action_connect" formatted="false">Connect</string>
@@ -198,7 +198,7 @@
     <string name="selected" formatted="false">Selected</string>
     <string name="selection_clear" formatted="false">Clear selection</string>
     <string name="settings_about" formatted="false">About</string>
-    <string name="settings_about_text">ZV Companion %1$s · import over USB and Wi-Fi, remote control with live view, location over Bluetooth</string>
+    <string name="settings_about_text">Shutterbridge %1$s · import over USB and Wi-Fi, remote control with live view, location over Bluetooth</string>
     <string name="settings_clock" formatted="false">Camera clock correction</string>
     <string name="settings_clock_reset" formatted="false">Back to 0</string>
     <string name="settings_clock_sub" formatted="false">If the camera runs slow, add minutes. If it runs fast, subtract them. You don\'t need to correct the time zone: it follows your location on the route, and without a route your phone\'s time zone is used.</string>
@@ -230,7 +230,7 @@
     <string name="usb_permission_again" formatted="false">Ask again</string>
     <string name="usb_step1" formatted="false">On the camera: MENU → Network → USB Connection → MTP. (On some firmware it is under Setup → USB.)</string>
     <string name="usb_step2" formatted="false">Connect the camera to your phone with a USB-C cable and switch the camera on.</string>
-    <string name="usb_step3" formatted="false">Choose \"ZV Companion\" when Android asks which app to open. Tick \"Always\" and the app opens by itself from then on.</string>
+    <string name="usb_step3" formatted="false">Choose \"Shutterbridge\" when Android asks which app to open. Tick \"Always\" and the app opens by itself from then on.</string>
     <string name="usb_sub" formatted="false">Fast and reliable, also for large 4K videos</string>
     <string name="usb_title" formatted="false">Connect your camera over USB</string>
     <string name="via_wifi" formatted="false">Wi-Fi</string>
@@ -265,7 +265,7 @@
     <string name="wifi_disconnect" formatted="false">Disconnect Wi-Fi</string>
     <string name="wifi_password" formatted="false">Password</string>
     <string name="wifi_save_connect" formatted="false">Save and connect</string>
-    <string name="wifi_ssid" formatted="false">Network name (DIRECT-…:ZV-E10)</string>
+    <string name="wifi_ssid" formatted="false">Network name (DIRECT-xxxx:model)</string>
     <string name="wifi_step1" formatted="false">On the camera press ▶ (playback), then the send button. Or: MENU → Network → Send to Smartphone.</string>
     <string name="wifi_step2" formatted="false">Pick a few images and confirm. The camera now shows a network name and password.</string>
     <string name="wifi_step3_connect">Tap Connect. Network: %1$s</string>
@@ -273,4 +273,10 @@
     <string name="wifi_sub" formatted="false">No cable; slower than USB</string>
     <string name="wifi_title" formatted="false">Or over Wi-Fi</string>
     <string name="yesterday" formatted="false">Yesterday</string>
+    <string name="err_wifi_protocol_unsupported">This camera doesn\'t offer the Wi-Fi protocol Shutterbridge uses (yet). Please share a camera report from Settings so support can be added.</string>
+    <string name="settings_compat">Camera support</string>
+    <string name="settings_report">Share camera report</string>
+    <string name="settings_report_sub">What your camera supports, for adding support for more cameras. No serial numbers, addresses or passwords.</string>
+    <string name="settings_report_empty">Connect a camera first (USB, Wi-Fi or Bluetooth).</string>
+    <string name="action_share">Share</string>
 </resources>

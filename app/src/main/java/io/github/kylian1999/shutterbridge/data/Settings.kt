@@ -1,0 +1,81 @@
+package io.github.kylian1999.shutterbridge.data
+
+import android.content.Context
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+data class AppSettings(
+    val geotag: Boolean = true,
+    /** How far a photo may be from the nearest route point, in minutes, and still get a location. */
+    val maxGapMinutes: Int = 15,
+    /** Correction for the camera clock: minutes to add to the camera's time. */
+    val clockOffsetMinutes: Int = 0,
+    val importRaw: Boolean = true,
+    val hideImported: Boolean = false,
+    val tracking: Boolean = false,
+    /** The camera's Wi-Fi network, as shown on its "Send to Smartphone" screen. */
+    val wifiSsid: String = "",
+    val wifiPassword: String = "",
+    /** Paired camera for the Bluetooth location link, and whether to send it the location. */
+    val bleAddress: String = "",
+    val bleName: String = "",
+    val locationToCamera: Boolean = false,
+)
+
+class Settings(context: Context) {
+    private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+    private val _state = MutableStateFlow(load())
+    val state: StateFlow<AppSettings> = _state
+
+    private fun load() = AppSettings(
+        geotag = prefs.getBoolean("geotag", true),
+        maxGapMinutes = prefs.getInt("maxGap", 15),
+        clockOffsetMinutes = prefs.getInt("clockOffset", 0),
+        importRaw = prefs.getBoolean("importRaw", true),
+        hideImported = prefs.getBoolean("hideImported", false),
+        tracking = prefs.getBoolean("tracking", false),
+        wifiSsid = prefs.getString("wifiSsid", "")!!,
+        wifiPassword = prefs.getString("wifiPassword", "")!!,
+        bleAddress = prefs.getString("bleAddress", "")!!,
+        bleName = prefs.getString("bleName", "")!!,
+        locationToCamera = prefs.getBoolean("locationToCamera", false),
+    )
+
+    fun update(change: (AppSettings) -> AppSettings) {
+        val s = change(_state.value)
+        prefs.edit()
+            .putBoolean("geotag", s.geotag)
+            .putInt("maxGap", s.maxGapMinutes)
+            .putInt("clockOffset", s.clockOffsetMinutes)
+            .putBoolean("importRaw", s.importRaw)
+            .putBoolean("hideImported", s.hideImported)
+            .putBoolean("tracking", s.tracking)
+            .putString("wifiSsid", s.wifiSsid)
+            .putString("wifiPassword", s.wifiPassword)
+            .putString("bleAddress", s.bleAddress)
+            .putString("bleName", s.bleName)
+            .putBoolean("locationToCamera", s.locationToCamera)
+            .apply()
+        _state.value = s
+    }
+}
+
+/** Remembers which camera files were imported, by name, size and date. */
+class ImportedStore(context: Context) {
+    private val prefs = context.getSharedPreferences("imported", Context.MODE_PRIVATE)
+    private val _keys = MutableStateFlow(prefs.getStringSet("keys", emptySet())!!.toSet())
+    val keys: StateFlow<Set<String>> = _keys
+
+    @Synchronized
+    fun add(key: String) {
+        val next = _keys.value + key
+        prefs.edit().putStringSet("keys", next).apply()
+        _keys.value = next
+    }
+
+    @Synchronized
+    fun clear() {
+        prefs.edit().remove("keys").apply()
+        _keys.value = emptySet()
+    }
+}

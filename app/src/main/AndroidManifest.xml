@@ -31,7 +31,7 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
-        android:theme="@style/Theme.ZVCompanion">
+        android:theme="@style/Theme.Shutterbridge">
 
         <activity
             android:name=".MainActivity"
@@ -51,7 +51,7 @@
         </activity>
 
         <receiver
-            android:name=".widget.ZvWidgetReceiver"
+            android:name=".widget.CameraWidgetReceiver"
             android:exported="true"
             android:label="@string/app_name">
             <intent-filter>
@@ -59,7 +59,7 @@
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"
-                android:resource="@xml/zv_widget_info" />
+                android:resource="@xml/camera_widget_info" />
         </receiver>
 
         <service

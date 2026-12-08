@@ -1,0 +1,313 @@
+package io.github.kylian1999.shutterbridge.geo
+
+import io.github.kylian1999.shutterbridge.data.Diagnostics
+import io.github.kylian1999.shutterbridge.tr
+import io.github.kylian1999.shutterbridge.R
+import android.Manifest
+import android.annotation.SuppressLint
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothDevice
+import android.bluetooth.BluetoothManager
+import android.bluetooth.le.ScanCallback
+import android.bluetooth.le.ScanFilter
+import android.bluetooth.le.ScanResult
+import android.bluetooth.le.ScanSettings
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.util.Log
+import androidx.core.content.ContextCompat
+import androidx.core.content.IntentCompat
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import java.time.ZoneId
+
+/** What the Bluetooth location link is doing, for the screens. */
+sealed interface LinkState {
+    data object Off : LinkState
+    /** Paired, waiting for the camera to turn on or come in range. */
+    data object Waiting : LinkState
+    data object Connecting : LinkState
+    /** Connected; [lastSent] is when the camera last accepted a location, 0 if not yet. */
+    data class Connected(val lastSent: Long, val linkOnCamera: Boolean?, val sent: Int) : LinkState
+    data class Problem(val message: String) : LinkState
+}
+
+/**
+ * Keeps a paired Sony camera supplied with the phone's location and time over Bluetooth LE.
+ * Runs inside [LocationService]: Android reconnects by itself whenever the camera turns on.
+ */
+@SuppressLint("MissingPermission")
+class CameraLink(private val context: Context, address: String) : GattSession.Listener {
+    private val main = Handler(Looper.getMainLooper())
+    private val adapter = context.getSystemService(BluetoothManager::class.java).adapter
+    private val device: BluetoothDevice = adapter.getRemoteDevice(address)
+    private var session: GattSession? = null
+    private var ready = false
+    private var timeZoneFields = true
+    private var lastSent = 0L
+    private var sentCount = 0
+    private var linkOnCamera: Boolean? = null
+    private var latest: Fix? = null
+
+    fun start() {
+        if (!hasPermission(context)) { set(LinkState.Problem(tr(R.string.err_no_bt_permission))); return }
+        if (!adapter.isEnabled) { set(LinkState.Problem(tr(R.string.err_bt_off))); return }
+        set(LinkState.Waiting)
+        session = GattSession(context, device, autoConnect = true, listener = this).also { it.connect() }
+        main.postDelayed(tick, SEND_INTERVAL_MS)
+    }
+
+    fun stop() {
+        main.removeCallbacks(tick)
+        val s = session
+        session = null
+        if (s != null && ready) {
+            // Hand the location function back to the camera before going.
+            s.write(SonyBle.LOCK, byteArrayOf(0))
+            s.write(SonyBle.ENABLE, byteArrayOf(0)) { s.close() }
+            main.postDelayed({ s.close() }, 1500)
+        } else s?.close()
+        ready = false
+        set(LinkState.Off)
+    }
+
+    /** The newest position; sent with the current time every few seconds. */
+    fun update(fix: Fix) {
+        latest = fix
+        if (ready && lastSent == 0L) send()
+    }
+
+    private val tick = object : Runnable {
+        override fun run() {
+            if (ready) send()
+            main.postDelayed(this, SEND_INTERVAL_MS)
+        }
+    }
+
+    private fun send() {
+        val s = session ?: return
+        val fix = latest ?: return
+        if (System.currentTimeMillis() - fix.time > MAX_FIX_AGE_MS) return
+        if (s.pending > 2) return // camera is slow; skip this round
+        val zone = runCatching { ZoneId.of(fix.zone ?: ZoneId.systemDefault().id) }.getOrDefault(ZoneId.systemDefault())
+        val packet = SonyBle.locationPacket(fix.lat, fix.lon, System.currentTimeMillis(), zone, timeZoneFields)
+        s.write(SonyBle.LOCATION, packet) { ok ->
+            if (ok) {
+                lastSent = System.currentTimeMillis()
+                sentCount++
+                publish()
+            } else Log.w(TAG, "Camera refused the location")
+        }
+    }
+
+    /** Updates the shared state; the widget redraws when the kind of state changes. */
+    private fun set(next: LinkState) {
+        val changed = next::class != state.value::class
+        state.value = next
+        if (changed) io.github.kylian1999.shutterbridge.widget.Widgets.update(context)
+    }
+
+    private fun publish() {
+        if (ready) set(LinkState.Connected(lastSent, linkOnCamera, sentCount))
+    }
+
+    override fun onReady(session: GattSession) {
+        Diagnostics.record("bluetooth", listOf("Camera: ${device.name ?: "?"}") + session.describe())
+        if (!session.hasService(SonyBle.LOCATION_SERVICE)) {
+            set(LinkState.Problem(
+                tr(R.string.err_no_location_service)
+            ))
+            return
+        }
+        set(LinkState.Connecting)
+        session.enableNotify(SonyBle.STATUS)
+        session.read(SonyBle.CONFIG) { config ->
+            timeZoneFields = config == null || SonyBle.wantsTimeZone(config)
+            Log.i(TAG, "Config ${config?.joinToString(" ") { "%02x".format(it) }} → time zone fields $timeZoneFields")
+            Diagnostics.note("bluetooth", "Location config: ${config?.joinToString(" ") { "%02x".format(it) }}")
+        }
+        Log.i(TAG, "Lock/enable present: ${session.find(SonyBle.LOCK) != null}/${session.find(SonyBle.ENABLE) != null}")
+        lockAndEnable(session)
+    }
+
+    /**
+     * Newer firmware wants the location function locked and enabled before it uses the
+     * positions; older firmware has no such characteristics and the writes are skipped.
+     * The camera refuses the lock while Location Info Link is off, so this is repeated when
+     * the camera reports that the link was switched on.
+     */
+    private fun lockAndEnable(session: GattSession) {
+        session.write(SonyBle.LOCK, byteArrayOf(1)) { ok -> Log.i(TAG, "Lock: $ok") }
+        session.write(SonyBle.ENABLE, byteArrayOf(1)) { ok ->
+            Log.i(TAG, "Enable: $ok")
+            ready = true
+            lastSent = 0
+            publish()
+            send()
+        }
+    }
+
+    override fun onDisconnected(session: GattSession) {
+        ready = false
+        if (this.session != null) set(LinkState.Waiting)
+    }
+
+    override fun onNotify(id: Int, value: ByteArray) {
+        // 03 01 02 01 = location link switched on on the camera, ... 00 = off
+        if (id == SonyBle.STATUS && value.size >= 4) {
+            val on = value[3].toInt() != 0
+            Log.i(TAG, "Camera location link ${if (on) "on" else "off"}")
+            val switchedOn = on && linkOnCamera != true
+            linkOnCamera = on
+            publish()
+            if (switchedOn) session?.let { lockAndEnable(it) }
+        }
+    }
+
+    companion object {
+        private const val TAG = "ShutterbridgeBle"
+        private const val SEND_INTERVAL_MS = 5_000L
+        private const val MAX_FIX_AGE_MS = 10 * 60_000L
+
+        val state = MutableStateFlow<LinkState>(LinkState.Off)
+
+        fun hasPermission(context: Context): Boolean = permissions().all {
+            ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED
+        }
+
+        fun permissions(): Array<String> =
+            if (Build.VERSION.SDK_INT >= 31) arrayOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_CONNECT)
+            else arrayOf(Manifest.permission.ACCESS_FINE_LOCATION)
+    }
+}
+
+/** A camera found while searching. */
+data class FoundCamera(val name: String, val address: String, val pairingMode: Boolean)
+
+/**
+ * Searching for and pairing a Sony camera. The camera must show its Bluetooth pairing
+ * screen; it then asks on its own screen to confirm.
+ */
+@SuppressLint("MissingPermission")
+class CameraPairing(private val context: Context) {
+    sealed interface State {
+        data object Idle : State
+        data class Searching(val found: List<FoundCamera>) : State
+        data class Pairing(val camera: FoundCamera) : State
+        data class Paired(val camera: FoundCamera) : State
+        data class Failed(val message: String) : State
+    }
+
+    private val _state = MutableStateFlow<State>(State.Idle)
+    val state: StateFlow<State> = _state
+    private val main = Handler(Looper.getMainLooper())
+    private val adapter: BluetoothAdapter? = context.getSystemService(BluetoothManager::class.java)?.adapter
+    private val found = LinkedHashMap<String, FoundCamera>()
+    private var session: GattSession? = null
+    private var bondReceiver: BroadcastReceiver? = null
+    private var onPaired: ((FoundCamera) -> Unit)? = null
+
+    private val scanCallback = object : ScanCallback() {
+        override fun onScanResult(callbackType: Int, result: ScanResult) {
+            val data = result.scanRecord?.getManufacturerSpecificData(SonyBle.SONY_COMPANY_ID) ?: return
+            val name = result.scanRecord?.deviceName ?: result.device.name ?: tr(R.string.sony_camera)
+            val advert = SonyBle.parseAdvert(data)
+            // Sony headphones and speakers advertise too; keep cameras only.
+            if (advert == null && !SonyBle.looksLikeCamera(name)) return
+            found[result.device.address] = FoundCamera(name, result.device.address, advert?.pairingMode == true)
+            if (_state.value is State.Searching) _state.value = State.Searching(found.values.toList())
+        }
+
+        override fun onScanFailed(errorCode: Int) {
+            _state.value = State.Failed(tr(R.string.err_scan_failed, errorCode))
+        }
+    }
+
+    fun search() {
+        val a = adapter
+        if (a == null || !a.isEnabled) { _state.value = State.Failed(tr(R.string.err_turn_on_bt)); return }
+        stopScan()
+        found.clear()
+        _state.value = State.Searching(emptyList())
+        val filter = ScanFilter.Builder().setManufacturerData(SonyBle.SONY_COMPANY_ID, byteArrayOf()).build()
+        val settings = ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build()
+        a.bluetoothLeScanner?.startScan(listOf(filter), settings, scanCallback)
+        main.postDelayed({ stopScan() }, 30_000)
+    }
+
+    fun stopScan() {
+        main.removeCallbacksAndMessages(null)
+        runCatching { adapter?.bluetoothLeScanner?.stopScan(scanCallback) }
+    }
+
+    fun pair(camera: FoundCamera, onPaired: (FoundCamera) -> Unit) {
+        stopScan()
+        this.onPaired = onPaired
+        _state.value = State.Pairing(camera)
+        val device = adapter!!.getRemoteDevice(camera.address)
+        session = GattSession(context, device, autoConnect = false, listener = object : GattSession.Listener {
+            override fun onReady(session: GattSession) {
+                if (session.hasService(SonyBle.PAIRING_SERVICE)) session.write(SonyBle.PAIR, SonyBle.PAIR_COMMAND)
+                if (device.bondState == BluetoothDevice.BOND_BONDED) succeed(camera)
+                else {
+                    watchBond(device, session, camera)
+                    device.createBond()
+                }
+            }
+
+            override fun onDisconnected(session: GattSession) {
+                if (_state.value is State.Pairing) {
+                    // The camera drops the link while it bonds; that is fine if bonding worked.
+                    if (device.bondState == BluetoothDevice.BOND_BONDED) succeed(camera)
+                    else fail(tr(R.string.err_pair_disconnected))
+                }
+            }
+        }).also { it.connect() }
+        main.postDelayed({ if (_state.value is State.Pairing) fail(tr(R.string.err_pair_timeout)) }, 60_000)
+    }
+
+    private fun watchBond(device: BluetoothDevice, session: GattSession, camera: FoundCamera) {
+        val r = object : BroadcastReceiver() {
+            override fun onReceive(c: Context, intent: Intent) {
+                val d = IntentCompat.getParcelableExtra(intent, BluetoothDevice.EXTRA_DEVICE, BluetoothDevice::class.java)
+                if (d?.address != device.address) return
+                when (intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1)) {
+                    BluetoothDevice.BOND_BONDED -> succeed(camera)
+                    BluetoothDevice.BOND_NONE -> fail(tr(R.string.err_pair_refused))
+                }
+            }
+        }
+        bondReceiver = r
+        ContextCompat.registerReceiver(context, r, IntentFilter(BluetoothDevice.ACTION_BOND_STATE_CHANGED), ContextCompat.RECEIVER_EXPORTED)
+    }
+
+
+    private fun succeed(camera: FoundCamera) {
+        if (_state.value is State.Paired) return
+        cleanup()
+        _state.value = State.Paired(camera)
+        onPaired?.invoke(camera)
+    }
+
+    private fun fail(message: String) {
+        if (_state.value !is State.Pairing) return
+        cleanup()
+        _state.value = State.Failed(message)
+    }
+
+    private fun cleanup() {
+        main.removeCallbacksAndMessages(null)
+        bondReceiver?.let { runCatching { context.unregisterReceiver(it) } }
+        bondReceiver = null
+        session?.close()
+        session = null
+    }
+
+    fun reset() { stopScan(); cleanup(); _state.value = State.Idle }
+}
