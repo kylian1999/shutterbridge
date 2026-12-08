@@ -115,7 +115,7 @@ class RemoteController(private val app: Application, private val scope: Coroutin
         if (now - lastSaved < 30_000) return
         lastSaved = now
         val battery = props[SonyProps.BATTERY]?.value?.toInt()?.takeIf { it in 0..100 }
-        StatusStore.save(app, model, battery, null, null, props[SonyProps.SHOTS_LEFT]?.value, "wifi")
+        StatusStore.save(app, model, battery, null, null, props[SonyProps.SHOTS_LEFT]?.value?.takeIf { it > 0 }, "wifi")
     }
 
     fun setProp(code: Int, value: Long) { commands += { it.setProp(code, value) } }
