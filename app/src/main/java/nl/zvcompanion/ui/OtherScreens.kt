@@ -170,6 +170,8 @@ fun LocationScreen(vm: AppViewModel) {
                 }
             }
         }
+        CameraLinkCard(vm)
+
         if (denied) Text(
             "Zonder toestemming voor locatie kan de app je route niet bijhouden. " +
                 "Je kunt dit aanzetten in de Android-instellingen van de app.",

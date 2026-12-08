@@ -16,7 +16,7 @@ data class Fix(
 
 /** The recorded route, sorted by time. Looks up where you were at a given moment. */
 class Track(fixes: List<Fix>) {
-    private val fixes = fixes.sortedBy { it.time }
+    val fixes: List<Fix> = fixes.sortedBy { it.time }
     val size: Int get() = fixes.size
 
     /**

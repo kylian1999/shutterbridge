@@ -48,6 +48,8 @@ class MtpCamera private constructor(
     val device: UsbDevice,
     private val connection: UsbDeviceConnection,
     private val mtp: MtpDevice,
+    /** Read before the MTP session opened: android.mtp has no call for device properties. */
+    private val batteryPercent: Int?,
 ) : CameraSource {
 
     override val viaWifi: Boolean get() = false
@@ -192,6 +194,17 @@ class MtpCamera private constructor(
         onProgress(file.size)
     }
 
+    override fun status(): CameraStatus {
+        var free = 0L
+        var capacity = 0L
+        for (id in mtp.storageIds ?: IntArray(0)) {
+            val info = mtp.getStorageInfo(id) ?: continue
+            free += info.freeSpace
+            capacity += info.maxCapacity
+        }
+        return CameraStatus(batteryPercent, free.takeIf { capacity > 0 }, capacity.takeIf { it > 0 })
+    }
+
     override fun close() {
         runCatching { mtp.close() }
         runCatching { connection.close() }
@@ -218,16 +231,23 @@ class MtpCamera private constructor(
             // After an app kill or a refused request the camera's pipes can be stuck; MtpDevice
             // then "opens" but answers nothing. Clean up and try again, each time on a fresh
             // connection because closing an MtpDevice may take its connection with it.
+            var battery: Int? = null
             for (attempt in 1..OPEN_ATTEMPTS) {
                 val connection = usb.openDevice(device)
                     ?: throw IOException("De USB-verbinding kon niet worden geopend.")
                 recoverPipes(connection, device)
+                if (attempt == 1 && battery == null) {
+                    battery = runCatching { readBattery(connection, device) }
+                        .onFailure { Log.w(TAG, "Battery read failed", it) }.getOrNull() ?: -1
+                    Log.i(TAG, "Battery: $battery")
+                    recoverPipes(connection, device) // leave no session behind for MtpDevice
+                }
                 val mtp = MtpDevice(device)
                 if (!mtp.open(connection)) {
                     Log.w(TAG, "MtpDevice.open failed (attempt $attempt)")
                 } else if (mtp.deviceInfo != null && mtp.storageIds != null) {
                     Log.i(TAG, "Connected to ${mtp.deviceInfo?.model} (attempt $attempt)")
-                    return MtpCamera(device, connection, mtp)
+                    return MtpCamera(device, connection, mtp, battery?.takeIf { it >= 0 })
                 } else {
                     Log.w(TAG, "Camera did not answer after open (attempt $attempt)")
                     runCatching { mtp.close() }
@@ -271,6 +291,48 @@ class MtpCamera private constructor(
                     var reads = 0
                     while (reads++ < 64 && conn.bulkTransfer(bulkIn, junk, junk.size, 50) > 0) Unit
                 }
+            } finally {
+                conn.releaseInterface(intf)
+            }
+        }
+
+        /**
+         * One short raw PTP session: OpenSession, GetDevicePropDesc(BatteryLevel), CloseSession.
+         * Returns the battery percentage, or null if the camera does not offer it.
+         */
+        private fun readBattery(conn: UsbDeviceConnection, device: UsbDevice): Int? {
+            val intf = (0 until device.interfaceCount).map { device.getInterface(it) }
+                .firstOrNull { it.interfaceClass == UsbConstants.USB_CLASS_STILL_IMAGE } ?: return null
+            val eps = (0 until intf.endpointCount).map { intf.getEndpoint(it) }.filter { it.type == UsbConstants.USB_ENDPOINT_XFER_BULK }
+            val out = eps.firstOrNull { it.direction == UsbConstants.USB_DIR_OUT } ?: return null
+            val inp = eps.firstOrNull { it.direction == UsbConstants.USB_DIR_IN } ?: return null
+            if (!conn.claimInterface(intf, true)) return null
+            try {
+                fun transaction(code: Int, tid: Int, vararg params: Int): Pair<Int, ByteArray> {
+                    val len = 12 + 4 * params.size
+                    val cmd = java.nio.ByteBuffer.allocate(len).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                        .putInt(len).putShort(1).putShort(code.toShort()).putInt(tid)
+                    params.forEach { cmd.putInt(it) }
+                    if (conn.bulkTransfer(out, cmd.array(), len, 1000) != len) throw IOException("send")
+                    val buf = ByteArray(16384)
+                    var data = ByteArray(0)
+                    repeat(6) {
+                        val n = conn.bulkTransfer(inp, buf, buf.size, 2000)
+                        if (n < 12) throw IOException("read $n")
+                        val bb = java.nio.ByteBuffer.wrap(buf, 0, n).order(java.nio.ByteOrder.LITTLE_ENDIAN)
+                        val type = bb.getShort(4).toInt()
+                        val rc = bb.getShort(6).toInt() and 0xFFFF
+                        if (type == 2) data = buf.copyOfRange(12, n)
+                        if (type == 3) return rc to data
+                    }
+                    throw IOException("no response")
+                }
+                val open = transaction(0x1002, 0, 1).first
+                if (open != 0x2001 && open != 0x201E) return null
+                val (rc, desc) = transaction(0x1014, 1, WifiCamera.PROP_BATTERY_LEVEL)
+                runCatching { transaction(0x1003, 2) }
+                Log.i(TAG, "BatteryLevel desc rc=%04x ".format(rc) + desc.joinToString(" ") { "%02x".format(it) })
+                return if (rc == 0x2001) PtpData.batteryPercent(desc) else null
             } finally {
                 conn.releaseInterface(intf)
             }

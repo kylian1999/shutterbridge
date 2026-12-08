@@ -16,6 +16,10 @@ data class AppSettings(
     /** The camera's Wi-Fi network, as shown on its "Send to Smartphone" screen. */
     val wifiSsid: String = "",
     val wifiPassword: String = "",
+    /** Paired camera for the Bluetooth location link, and whether to send it the location. */
+    val bleAddress: String = "",
+    val bleName: String = "",
+    val locationToCamera: Boolean = false,
 )
 
 class Settings(context: Context) {
@@ -32,6 +36,9 @@ class Settings(context: Context) {
         tracking = prefs.getBoolean("tracking", false),
         wifiSsid = prefs.getString("wifiSsid", "")!!,
         wifiPassword = prefs.getString("wifiPassword", "")!!,
+        bleAddress = prefs.getString("bleAddress", "")!!,
+        bleName = prefs.getString("bleName", "")!!,
+        locationToCamera = prefs.getBoolean("locationToCamera", false),
     )
 
     fun update(change: (AppSettings) -> AppSettings) {
@@ -45,6 +52,9 @@ class Settings(context: Context) {
             .putBoolean("tracking", s.tracking)
             .putString("wifiSsid", s.wifiSsid)
             .putString("wifiPassword", s.wifiPassword)
+            .putString("bleAddress", s.bleAddress)
+            .putString("bleName", s.bleName)
+            .putBoolean("locationToCamera", s.locationToCamera)
             .apply()
         _state.value = s
     }

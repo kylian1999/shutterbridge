@@ -12,4 +12,13 @@ interface CameraSource : FileSource, Closeable {
 
     /** JPEG thumbnail bytes, or null if the camera has none. */
     fun thumbnail(file: CameraFile): ByteArray?
+
+    /** Battery and card space; fields the camera does not tell are null. */
+    fun status(): CameraStatus
 }
+
+data class CameraStatus(
+    val batteryPercent: Int? = null,
+    val freeBytes: Long? = null,
+    val capacityBytes: Long? = null,
+)

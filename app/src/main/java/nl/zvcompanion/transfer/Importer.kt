@@ -12,6 +12,8 @@ import nl.zvcompanion.camera.MediaKind
 import nl.zvcompanion.camera.FileSource
 import nl.zvcompanion.data.AppSettings
 import nl.zvcompanion.data.ImportedStore
+import nl.zvcompanion.data.MediaLog
+import nl.zvcompanion.data.PlacedMedia
 import nl.zvcompanion.geo.CaptureTime
 import nl.zvcompanion.geo.Fix
 import nl.zvcompanion.geo.Mp4Location
@@ -45,6 +47,7 @@ data class ImportResult(
 
 class Importer(context: Context) {
     private val resolver = context.contentResolver
+    private val filesDir = context.filesDir
 
     /** Imports [files] one by one. Blocking: run it on the camera's thread. */
     fun importAll(
@@ -108,9 +111,20 @@ class Importer(context: Context) {
             val takenAt = taken.epochMillis
             writeTime(uri, file, taken)
             var located = false
-            if (settings.geotag && track != null) {
+            // With the Bluetooth location link the camera already wrote GPS into photos; keep it.
+            var place: Pair<Double, Double>? = cameraGps(uri, file)
+            if (place != null) located = true
+            else if (settings.geotag && track != null) {
                 val fix = track.locate(takenAt, settings.maxGapMinutes * 60_000L)
-                if (fix != null) located = writeLocation(uri, file, fix, folder)
+                if (fix != null) {
+                    located = writeLocation(uri, file, fix, folder)
+                    if (located) place = fix.lat to fix.lon
+                }
+            }
+            place?.let { (lat, lon) ->
+                runCatching {
+                    MediaLog.add(filesDir, PlacedMedia(takenAt, lat, lon, file.kind == MediaKind.VIDEO, uri.toString(), file.name))
+                }
             }
 
             resolver.update(uri, ContentValues().apply {
@@ -208,6 +222,16 @@ class Importer(context: Context) {
                     }
             }
         } // a file with the camera's own time is still a good file
+    }
+
+    /** GPS position the camera itself put in a photo's EXIF, if any. */
+    private fun cameraGps(uri: Uri, file: CameraFile): Pair<Double, Double>? {
+        if (file.kind == MediaKind.VIDEO) return null
+        return runCatching {
+            resolver.openFileDescriptor(uri, "r")!!.use { pfd ->
+                ExifInterface(pfd.fileDescriptor).latLong?.let { it[0] to it[1] }
+            }
+        }.getOrNull()?.takeIf { (lat, lon) -> lat != 0.0 || lon != 0.0 }
     }
 
     private fun writeLocation(uri: Uri, file: CameraFile, fix: Fix, folder: String): Boolean = try {

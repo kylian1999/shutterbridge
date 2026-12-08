@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.LocationOn
+import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
@@ -36,6 +37,7 @@ import nl.zvcompanion.ui.CameraScreen
 import nl.zvcompanion.ui.ImportDialog
 import nl.zvcompanion.ui.ImportState
 import nl.zvcompanion.ui.LocationScreen
+import nl.zvcompanion.ui.MapScreen
 import nl.zvcompanion.ui.SettingsScreen
 
 class MainActivity : ComponentActivity() {
@@ -59,8 +61,9 @@ class MainActivity : ComponentActivity() {
                         NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                             listOf(
                                 Triple("Camera", Icons.Outlined.PhotoCamera, 0),
-                                Triple("Locatie", Icons.Outlined.LocationOn, 1),
-                                Triple("Instellingen", Icons.Outlined.Settings, 2),
+                                Triple("Kaart", Icons.Outlined.Map, 1),
+                                Triple("Locatie", Icons.Outlined.LocationOn, 2),
+                                Triple("Instellingen", Icons.Outlined.Settings, 3),
                             ).forEach { (label, icon, i) ->
                                 NavigationBarItem(
                                     selected = tab == i, onClick = { tab = i },
@@ -73,7 +76,8 @@ class MainActivity : ComponentActivity() {
                     Box(Modifier.fillMaxSize().padding(padding)) {
                         when (tab) {
                             0 -> CameraScreen(vm)
-                            1 -> LocationScreen(vm)
+                            1 -> MapScreen(vm)
+                            2 -> LocationScreen(vm)
                             else -> SettingsScreen(vm)
                         }
                     }

@@ -26,6 +26,7 @@ class LocationService : Service(), LocationListener {
     private lateinit var locationManager: LocationManager
     private var lastSaved: Fix? = null
     private var count = 0
+    private var cameraLink: CameraLink? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -39,10 +40,21 @@ class LocationService : Service(), LocationListener {
         createChannel()
         try {
             startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            val s = nl.zvcompanion.data.Settings(this).state.value
+            val linked = s.locationToCamera && s.bleAddress.isNotBlank()
+            if (linked && cameraLink == null) {
+                cameraLink = CameraLink(this, s.bleAddress).also { it.start() }
+            } else if (!linked) {
+                cameraLink?.stop()
+                cameraLink = null
+            }
             val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
                 .filter { locationManager.allProviders.contains(it) }
+            locationManager.removeUpdates(this)
+            // The camera gets a fresh position every few seconds, so ask the GPS more often then.
+            val interval = if (linked) LINKED_INTERVAL_MS else INTERVAL_MS
             for (p in providers) {
-                locationManager.requestLocationUpdates(p, INTERVAL_MS, MIN_DISTANCE_M, this, Looper.getMainLooper())
+                locationManager.requestLocationUpdates(p, interval, MIN_DISTANCE_M, this, Looper.getMainLooper())
             }
             _running.value = true
         } catch (e: SecurityException) {
@@ -63,8 +75,11 @@ class LocationService : Service(), LocationListener {
             zone = java.util.TimeZone.getDefault().id,
         )
         val last = lastSaved
+        if (last == null || fix.accuracy <= last.accuracy + 20 || fix.time - last.time > MIN_GAP_MS) cameraLink?.update(fix)
         // GPS and network both report: keep at most one fix per few seconds, the most accurate.
-        if (last != null && fix.time - last.time < MIN_GAP_MS && fix.accuracy >= last.accuracy) return
+        // With the camera link the GPS runs faster; the route still needs only a point per 15 s.
+        val gap = if (cameraLink != null) LINKED_SAVE_GAP_MS else MIN_GAP_MS
+        if (last != null && fix.time - last.time < gap && (cameraLink != null || fix.accuracy >= last.accuracy)) return
         TrackStore.append(filesDir, fix)
         lastSaved = fix
         count++
@@ -74,6 +89,8 @@ class LocationService : Service(), LocationListener {
 
     override fun onDestroy() {
         locationManager.removeUpdates(this)
+        cameraLink?.stop()
+        cameraLink = null
         _running.value = false
         super.onDestroy()
     }
@@ -92,7 +109,7 @@ class LocationService : Service(), LocationListener {
         } ?: "Wachten op de eerste locatie…"
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentTitle("Locatie wordt bijgehouden voor je camera")
+            .setContentTitle(if (cameraLink != null) "Locatie gaat naar je camera" else "Locatie wordt bijgehouden voor je camera")
             .setContentText(text)
             .setContentIntent(open)
             .setOngoing(true)
@@ -105,6 +122,8 @@ class LocationService : Service(), LocationListener {
         private const val INTERVAL_MS = 30_000L
         private const val MIN_DISTANCE_M = 0f
         private const val MIN_GAP_MS = 5_000L
+        private const val LINKED_INTERVAL_MS = 5_000L
+        private const val LINKED_SAVE_GAP_MS = 15_000L
         private const val MAX_ACCURACY_M = 150f
 
         private val _running = MutableStateFlow(false)

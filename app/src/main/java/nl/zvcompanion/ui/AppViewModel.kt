@@ -29,6 +29,8 @@ import nl.zvcompanion.camera.WifiCamera
 import nl.zvcompanion.camera.WifiLink
 import nl.zvcompanion.data.ImportedStore
 import nl.zvcompanion.data.Settings
+import nl.zvcompanion.geo.CameraPairing
+import nl.zvcompanion.geo.FoundCamera
 import nl.zvcompanion.geo.LocationService
 import nl.zvcompanion.geo.TrackStore
 import nl.zvcompanion.transfer.ImportProgress
@@ -41,7 +43,12 @@ sealed interface CameraState {
     data object NoCamera : CameraState
     data object WaitingForPermission : CameraState
     data class Reading(val count: Int, val viaWifi: Boolean = false) : CameraState
-    data class Ready(val model: String, val files: List<CameraFile>, val viaWifi: Boolean = false) : CameraState
+    data class Ready(
+        val model: String,
+        val files: List<CameraFile>,
+        val viaWifi: Boolean = false,
+        val status: nl.zvcompanion.camera.CameraStatus = nl.zvcompanion.camera.CameraStatus(),
+    ) : CameraState
     data class Failed(val message: String, val viaWifi: Boolean = false) : CameraState
 }
 
@@ -62,6 +69,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val settings = Settings(app)
     val imported = ImportedStore(app)
+    val pairing = CameraPairing(app)
     private val importer = Importer(app)
     private val thumbs = LruCache<Int, ImageBitmap>(400)
     private var cancelFlag = AtomicBoolean(false)
@@ -74,6 +82,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val selection: StateFlow<Set<Int>> = _selection
     private val _filter = MutableStateFlow(Filter.ALL)
     val filter: StateFlow<Filter> = _filter
+    private val _mapData = MutableStateFlow<MapData?>(null)
+    val mapData: StateFlow<MapData?> = _mapData
     private val _trackPoints = MutableStateFlow(0)
     val trackPoints: StateFlow<Int> = _trackPoints
 
@@ -197,7 +207,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 cam.listFiles { n -> if (n % 10 == 0) _camera.value = CameraState.Reading(n, cam.viaWifi) }
             }
             _selection.value = emptySet()
-            _camera.value = CameraState.Ready(cam.model, files, cam.viaWifi)
+            val status = withContext(cameraThread) { cam.status() }
+            _camera.value = CameraState.Ready(cam.model, files, cam.viaWifi, status)
         } catch (e: Exception) {
             _camera.value = CameraState.Failed("Bestanden lezen mislukt: ${e.message}", cam.viaWifi)
         }
@@ -301,6 +312,30 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (on) LocationService.start(app) else LocationService.stop(app)
     }
 
+    fun pairCamera(camera: FoundCamera) = pairing.pair(camera) { cam ->
+        settings.update { it.copy(bleAddress = cam.address, bleName = cam.name, locationToCamera = true) }
+        setTracking(true) // (re)starts the service, which connects to the camera
+    }
+
+    fun setLocationToCamera(on: Boolean) {
+        settings.update { it.copy(locationToCamera = on) }
+        if (on) setTracking(true)
+        else if (LocationService.running.value) LocationService.start(getApplication())
+    }
+
+    fun forgetCamera() {
+        settings.update { it.copy(bleAddress = "", bleName = "", locationToCamera = false) }
+        pairing.reset()
+        if (LocationService.running.value) LocationService.start(getApplication())
+    }
+
+    fun loadMap() {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val dir = getApplication<Application>().filesDir
+            _mapData.value = MapData(TrackStore.load(dir).fixes, nl.zvcompanion.data.MediaLog.load(dir))
+        }
+    }
+
     fun refreshTrackCount() {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             _trackPoints.value = TrackStore.load(getApplication<Application>().filesDir).size
@@ -316,6 +351,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         getApplication<Application>().unregisterReceiver(receiver)
         camera?.close()
         wifi.release()
+        pairing.reset()
         cameraThread.close()
     }
 

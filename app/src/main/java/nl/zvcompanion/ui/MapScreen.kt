@@ -1,0 +1,205 @@
+package nl.zvcompanion.ui
+
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.drawable.BitmapDrawable
+import android.net.Uri
+import android.util.Size
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import nl.zvcompanion.data.PlacedMedia
+import nl.zvcompanion.geo.Fix
+import org.osmdroid.config.Configuration
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import org.osmdroid.util.BoundingBox
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polyline
+import java.io.File
+
+/** Data for the map: the recorded route and the imported files that have a place. */
+class MapData(val fixes: List<Fix>, val media: List<PlacedMedia>) {
+    /** Days with a route or photos, newest first. */
+    val days: List<Long> = (fixes.map { dayKey(it.time) } + media.map { dayKey(it.time) }).distinct().sortedDescending()
+    fun dayStart(day: Long): Long = (fixes.firstOrNull { dayKey(it.time) == day }?.time
+        ?: media.first { dayKey(it.time) == day }.time)
+}
+
+@Composable
+fun MapScreen(vm: AppViewModel) {
+    val context = LocalContext.current
+    val data by vm.mapData.collectAsStateWithLifecycle()
+    var day by remember { mutableStateOf<Long?>(null) }
+    LaunchedEffect(Unit) { vm.loadMap() }
+
+    Column(Modifier.fillMaxSize()) {
+        Text("Kaart", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 8.dp))
+        val d = data
+        if (d == null || d.days.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
+                Text(
+                    if (d == null) "Laden…" else
+                        "Nog niets om te tonen. Zet bij Locatie de route aan; geïmporteerde foto's en video's " +
+                            "met een locatie verschijnen hier op de kaart.",
+                    color = Muted,
+                )
+            }
+            return@Column
+        }
+        val selected = day?.takeIf { it in d.days } ?: d.days.first()
+        Row(
+            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            d.days.forEach { k ->
+                FilterChip(selected = k == selected, onClick = { day = k }, label = { Text(dayLabel(d.dayStart(k))) })
+            }
+        }
+        val fixes = remember(d, selected) { d.fixes.filter { dayKey(it.time) == selected } }
+        val media = remember(d, selected) { d.media.filter { dayKey(it.time) == selected } }
+        Text(
+            "${media.size} ${if (media.size == 1) "opname" else "opnames"} · ${fixes.size} routepunten",
+            color = Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 20.dp, top = 4.dp, bottom = 8.dp),
+        )
+        OsmMap(fixes, media, Modifier.fillMaxSize().clipToBounds()) { m -> open(context, m) }
+    }
+}
+
+@Composable
+private fun OsmMap(fixes: List<Fix>, media: List<PlacedMedia>, modifier: Modifier, onTap: (PlacedMedia) -> Unit) {
+    val context = LocalContext.current
+    val routeColor = Accent.toArgb()
+    val map = remember {
+        Configuration.getInstance().apply {
+            userAgentValue = context.packageName // OpenStreetMap asks apps to identify themselves
+            osmdroidBasePath = File(context.cacheDir, "osmdroid")
+            osmdroidTileCache = File(context.cacheDir, "osmdroid/tiles")
+        }
+        MapView(context).apply {
+            setTileSource(TileSourceFactory.MAPNIK)
+            setMultiTouchControls(true)
+            maxZoomLevel = 19.0
+            minZoomLevel = 3.0
+            zoomController.setVisibility(org.osmdroid.views.CustomZoomButtonsController.Visibility.NEVER)
+            controller.setZoom(7.0)
+            controller.setCenter(GeoPoint(52.1, 5.3))
+        }
+    }
+    DisposableEffect(map) {
+        map.onResume()
+        onDispose { map.onPause(); map.onDetach() }
+    }
+    val thumbs = remember { mutableStateOf<Map<String, Bitmap>>(emptyMap()) }
+    LaunchedEffect(media) {
+        val loaded = withContext(Dispatchers.IO) {
+            media.associate { m -> m.uri to markerBitmap(context, m) }.filterValues { it != null }.mapValues { it.value!! }
+        }
+        thumbs.value = loaded
+    }
+
+    AndroidView(factory = { map }, modifier = modifier, update = { view ->
+        view.overlays.clear()
+        if (fixes.size >= 2) view.overlays.add(Polyline(view).apply {
+            setPoints(fixes.map { GeoPoint(it.lat, it.lon) })
+            outlinePaint.color = routeColor
+            outlinePaint.strokeWidth = 10f
+            outlinePaint.strokeCap = Paint.Cap.ROUND
+        })
+        media.forEach { m ->
+            view.overlays.add(Marker(view).apply {
+                position = GeoPoint(m.lat, m.lon)
+                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                thumbs.value[m.uri]?.let { icon = BitmapDrawable(view.resources, it) }
+                title = "${m.name} · ${formatTime(m.time)}"
+                setOnMarkerClickListener { _, _ -> onTap(m); true }
+            })
+        }
+        val points = fixes.map { GeoPoint(it.lat, it.lon) } + media.map { GeoPoint(it.lat, it.lon) }
+        val key = points.hashCode()
+        if (points.isNotEmpty() && view.tag != key) {
+            view.tag = key
+            view.post {
+                val box = BoundingBox.fromGeoPointsSafe(points)
+                // A route of a few metres (phone lying still) would zoom in past the last tile level.
+                if (points.size == 1 || (box.latitudeSpan < 0.002 && box.longitudeSpanWithDateLine < 0.003)) {
+                    view.controller.setZoom(17.0); view.controller.setCenter(box.centerWithDateLine)
+                } else {
+                    view.zoomToBoundingBox(box.increaseByScale(1.3f), false, 48)
+                    if (view.zoomLevelDouble > 17.0) view.controller.setZoom(17.0)
+                }
+            }
+        }
+        view.invalidate()
+    })
+}
+
+/** A small rounded photo with a white border, for the map marker. */
+private fun markerBitmap(context: Context, m: PlacedMedia): Bitmap? = runCatching {
+    val px = (56 * context.resources.displayMetrics.density).toInt()
+    val thumb = context.contentResolver.loadThumbnail(Uri.parse(m.uri), Size(px * 2, px * 2), null)
+    val out = Bitmap.createBitmap(px, px, Bitmap.Config.ARGB_8888)
+    val c = Canvas(out)
+    val r = px * 0.18f
+    val border = px * 0.06f
+    c.drawRoundRect(RectF(0f, 0f, px.toFloat(), px.toFloat()), r, r, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE })
+    val side = minOf(thumb.width, thumb.height)
+    val src = android.graphics.Rect((thumb.width - side) / 2, (thumb.height - side) / 2, (thumb.width + side) / 2, (thumb.height + side) / 2)
+    val dst = RectF(border, border, px - border, px - border)
+    c.save()
+    c.clipPath(android.graphics.Path().apply { addRoundRect(dst, r * 0.7f, r * 0.7f, android.graphics.Path.Direction.CW) })
+    c.drawBitmap(thumb, src, dst, Paint(Paint.FILTER_BITMAP_FLAG))
+    c.restore()
+    if (m.video) {
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
+        val cx = px / 2f; val cy = px / 2f; val s = px * 0.14f
+        c.drawCircle(cx, cy, s * 1.6f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x88000000.toInt() })
+        c.drawPath(android.graphics.Path().apply {
+            moveTo(cx - s * 0.6f, cy - s); lineTo(cx + s, cy); lineTo(cx - s * 0.6f, cy + s); close()
+        }, p)
+    }
+    out
+}.getOrNull()
+
+private fun open(context: Context, m: PlacedMedia) {
+    runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(Uri.parse(m.uri), if (m.video) "video/*" else "image/*")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        })
+    }
+}

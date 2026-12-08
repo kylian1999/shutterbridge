@@ -117,6 +117,12 @@ class WifiCamera private constructor(private val ptp: PtpIp) : CameraSource {
         Log.i(TAG, "Downloaded ${file.name}: ${file.size} bytes in %.1f s (%.2f MB/s)".format(seconds, file.size / seconds / 1e6))
     }
 
+    override fun status(): CameraStatus = runCatching {
+        val storageInfo = ptp.operation(GET_STORAGE_INFO, storage).takeIf { it.ok }?.data?.let(PtpData::storageInfo)
+        val battery = ptp.operation(GET_DEVICE_PROP_DESC, PROP_BATTERY_LEVEL).takeIf { it.ok }?.data?.let(PtpData::batteryPercent)
+        CameraStatus(battery, storageInfo?.second, storageInfo?.first)
+    }.getOrDefault(CameraStatus())
+
     override fun close() = ptp.close()
 
     private fun handles(parent: Int): IntArray {
@@ -139,6 +145,9 @@ class WifiCamera private constructor(private val ptp: PtpIp) : CameraSource {
         private const val GET_OBJECT_HANDLES = 0x1007
         private const val GET_OBJECT_INFO = 0x1008
         private const val GET_THUMB = 0x100A
+        private const val GET_STORAGE_INFO = 0x1005
+        private const val GET_DEVICE_PROP_DESC = 0x1014
+        const val PROP_BATTERY_LEVEL = 0x5001
         private const val GET_OBJECT_PROP_VALUE = 0x9803
         private const val SDIO_CONNECT = 0x9201
         private const val SDIO_GET_EXT_DEVICE_INFO = 0x9202
@@ -209,6 +218,37 @@ object PtpData {
         val bytes = ByteArray(chars * 2).also { bb.get(it) }
         return String(bytes, Charsets.UTF_16LE).trimEnd('\u0000')
     }
+
+    /** StorageInfo dataset: (capacity, free bytes). */
+    fun storageInfo(data: ByteArray): Pair<Long, Long>? {
+        if (data.size < 22) return null
+        val bb = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
+        return bb.getLong(6) to bb.getLong(14)
+    }
+
+    /**
+     * Battery level from a DevicePropDesc dataset for BatteryLevel (0x5001), as a percentage.
+     * Cameras give a range (often 0–100, sometimes a few bars); scale the current value in it.
+     */
+    fun batteryPercent(data: ByteArray): Int? = runCatching {
+        val bb = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
+        if ((bb.getShort(0).toInt() and 0xFFFF) != 0x5001) return null
+        val type = bb.getShort(2).toInt() and 0xFFFF
+        val size = when (type) { 1, 2 -> 1; 3, 4 -> 2; 5, 6 -> 4; else -> return null }
+        fun value(at: Int): Int = when (size) {
+            1 -> if (type == 1) data[at].toInt() else data[at].toInt() and 0xFF
+            2 -> if (type == 3) bb.getShort(at).toInt() else bb.getShort(at).toInt() and 0xFFFF
+            else -> bb.getInt(at)
+        }
+        var at = 5 + size // code, type, get/set, factory default
+        val current = value(at); at += size
+        val form = data[at].toInt(); at += 1
+        if (form == 1 && data.size >= at + 2 * size) {
+            val min = value(at); val max = value(at + size)
+            if (max > min) return ((current - min) * 100 / (max - min)).coerceIn(0, 100)
+        }
+        current.takeIf { it in 0..100 }
+    }.getOrNull()
 
     private val DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss")
 

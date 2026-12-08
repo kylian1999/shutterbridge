@@ -206,7 +206,7 @@ private fun WifiCard(vm: AppViewModel) {
 }
 
 @Composable
-private fun IconBadge(icon: ImageVector, tint: Color) {
+internal fun IconBadge(icon: ImageVector, tint: Color) {
     Box(
         Modifier.size(44.dp).clip(CircleShape).background(tint.copy(alpha = 0.15f)),
         contentAlignment = Alignment.Center,
@@ -214,7 +214,7 @@ private fun IconBadge(icon: ImageVector, tint: Color) {
 }
 
 @Composable
-private fun Step(n: Int, text: String) {
+internal fun Step(n: Int, text: String) {
     Row {
         Box(
             Modifier.size(24.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surfaceContainerHighest),
@@ -249,6 +249,7 @@ private fun Gallery(vm: AppViewModel, ready: CameraState.Ready) {
                         color = Muted, fontSize = 13.sp,
                     )
                 }
+                statusLine(ready.status)?.let { Text(it, color = Muted, fontSize = 13.sp) }
             }
             IconButton(onClick = vm::reload) { Icon(Icons.Outlined.Refresh, "Vernieuwen") }
             if (ready.viaWifi) IconButton(onClick = vm::disconnectWifi) { Icon(Icons.Outlined.WifiOff, "Wifi verbreken") }
@@ -394,3 +395,13 @@ private fun ActionBar(vm: AppViewModel, selected: List<CameraFile>, newFiles: Li
 }
 
 private data class Quad(val a: String, val b: String, val c: String, val d: () -> Unit)
+
+/** "Accu 78% · 41,2 GB vrij van 59,5 GB", or null when the camera told nothing. */
+private fun statusLine(s: nl.zvcompanion.camera.CameraStatus): String? {
+    val parts = buildList {
+        s.batteryPercent?.let { add("Accu $it%") }
+        if (s.freeBytes != null && s.capacityBytes != null && s.capacityBytes > 0)
+            add("${formatBytes(s.freeBytes)} vrij van ${formatBytes(s.capacityBytes)}")
+    }
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
+}

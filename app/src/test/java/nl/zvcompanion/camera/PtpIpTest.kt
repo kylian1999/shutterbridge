@@ -102,3 +102,21 @@ class PtpIpTest {
         assertArrayEquals(intArrayOf(5, 6), PtpData.intArray(byteArrayOf(2, 0, 0, 0, 5, 0, 0, 0, 6, 0, 0, 0)))
     }
 }
+
+class CameraStatusTest {
+    @Test fun batteryFromRangeAndPlain() {
+        // UINT8, get only, default 100, current 64, range 0..100 step 1
+        assertEquals(64, PtpData.batteryPercent(byteArrayOf(0x01, 0x50, 0x02, 0x00, 0x00, 100, 64, 0x01, 0, 100, 1)))
+        // four bars: current 3 in 0..4 → 75%
+        assertEquals(75, PtpData.batteryPercent(byteArrayOf(0x01, 0x50, 0x02, 0x00, 0x00, 4, 3, 0x01, 0, 4, 1)))
+        // no form, plain value
+        assertEquals(42, PtpData.batteryPercent(byteArrayOf(0x01, 0x50, 0x02, 0x00, 0x00, 0, 42, 0x00)))
+        assertEquals(null, PtpData.batteryPercent(byteArrayOf(0x02, 0x50, 0x02, 0x00, 0x00, 0, 42, 0x00)))
+    }
+
+    @Test fun storageInfo() {
+        val bb = ByteBuffer.allocate(40).order(ByteOrder.LITTLE_ENDIAN)
+            .putShort(4).putShort(3).putShort(0).putLong(64_000_000_000L).putLong(41_000_000_000L).putInt(-1)
+        assertEquals(64_000_000_000L to 41_000_000_000L, PtpData.storageInfo(bb.array()))
+    }
+}
