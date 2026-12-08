@@ -15,6 +15,11 @@ Sony account or Sony app needed.
   It uses the time zone of the place where you were.
 - **Location to the camera over Bluetooth.** The app pairs with the camera like Sony's own app.
   It then keeps sending GPS position and time, so the camera geotags every shot itself, RAW included.
+- **Bluetooth shutter remote.** Take photos and start or stop video over Bluetooth only: no Wi-Fi, and the
+  phone keeps its internet. Also available as a button on the home screen widget.
+- **Starts when the camera turns on** (Android 13+). The paired camera becomes a companion device, so
+  Android starts Shutterbridge in the background when the camera turns on and stops it when it turns off.
+  Nothing runs in the background otherwise.
 - **Remote control with live view** (camera in *Smartphone Connect*). Set aperture, shutter speed, ISO,
   exposure compensation, white balance and focus mode. Take photos, and start or stop video recording.
 - **Map** of your route and your geotagged shots, by day (OpenStreetMap).
@@ -65,6 +70,8 @@ The build needs JDK 17 and the Android SDK (set `sdk.dir` in `local.properties` 
 | Wi-Fi import | ▶ playback → send button (*Send to Smartphone*) | Import → enter the network name and password once → Connect |
 | Remote control | MENU → Network → **Smartphone Connect** | Remote → Connect |
 | Location to camera | MENU → Network → Bluetooth Settings: Bluetooth On, Location Info Link On, Pairing | Location → Find camera |
+| Bluetooth remote | MENU → Network → Bluetooth Rmt Ctrl: On | Remote → Bluetooth remote |
+| Start with the camera | camera on | Location → Start when the camera turns on → Set up |
 
 ## How it talks to the camera
 
@@ -78,6 +85,8 @@ The build needs JDK 17 and the Android SDK (set `sdk.dir` in `local.properties` 
 - **Bluetooth LE:**
   - Location service `8000DD00-…`: the app writes 95-byte location packets to `DD11`, after the lock and enable writes on `DD30`/`DD31` (where the camera has them).
   - Pairing service `8000EE00-…`.
+  - Remote service `8000FF00-…`: button presses written to `FF01` (`01 07` half press, `01 09` full press,
+    `01 08`/`01 06` release, `01 0F`/`01 0E` movie button); status notifications on `FF02`.
 
 Deleting files over Wi-Fi is not possible on the ZV-E10: the camera opens the card read-only over Wi-Fi.
 
