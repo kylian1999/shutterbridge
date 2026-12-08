@@ -16,7 +16,17 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.LocationOn
 import androidx.compose.material.icons.outlined.Map
 import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.SettingsRemote
+import androidx.activity.compose.BackHandler
+import nl.zvcompanion.ui.HomeScreen
+import nl.zvcompanion.ui.RemoteScreen
+import nl.zvcompanion.ui.TAB_HOME
+import nl.zvcompanion.ui.TAB_IMPORT
+import nl.zvcompanion.ui.TAB_LOCATION
+import nl.zvcompanion.ui.TAB_MAP
+import nl.zvcompanion.ui.TAB_REMOTE
+import nl.zvcompanion.ui.TAB_SETTINGS
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -49,7 +59,11 @@ class MainActivity : ComponentActivity() {
         handleUsbIntent(intent)
         setContent {
             AppTheme {
-                var tab by rememberSaveable { mutableIntStateOf(0) }
+                var tab by rememberSaveable { mutableIntStateOf(TAB_HOME) }
+                // A camera plugged in over USB opens the import screen.
+                val cameraState by vm.cameraState.collectAsStateWithLifecycle()
+                val usbReading = (cameraState as? nl.zvcompanion.ui.CameraState.Reading)?.viaWifi == false
+                LaunchedEffect(usbReading) { if (usbReading) tab = TAB_IMPORT }
                 val importing by vm.importState.collectAsStateWithLifecycle()
                 LaunchedEffect(importing is ImportState.Running) {
                     if (importing is ImportState.Running) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
@@ -60,10 +74,11 @@ class MainActivity : ComponentActivity() {
                     bottomBar = {
                         NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                             listOf(
-                                Triple("Camera", Icons.Outlined.PhotoCamera, 0),
-                                Triple("Kaart", Icons.Outlined.Map, 1),
-                                Triple("Locatie", Icons.Outlined.LocationOn, 2),
-                                Triple("Instellingen", Icons.Outlined.Settings, 3),
+                                Triple("Overzicht", Icons.Outlined.Home, TAB_HOME),
+                                Triple("Importeren", Icons.Outlined.PhotoCamera, TAB_IMPORT),
+                                Triple("Bediening", Icons.Outlined.SettingsRemote, TAB_REMOTE),
+                                Triple("Kaart", Icons.Outlined.Map, TAB_MAP),
+                                Triple("Locatie", Icons.Outlined.LocationOn, TAB_LOCATION),
                             ).forEach { (label, icon, i) ->
                                 NavigationBarItem(
                                     selected = tab == i, onClick = { tab = i },
@@ -75,11 +90,14 @@ class MainActivity : ComponentActivity() {
                 ) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) {
                         when (tab) {
-                            0 -> CameraScreen(vm)
-                            1 -> MapScreen(vm)
-                            2 -> LocationScreen(vm)
+                            TAB_HOME -> HomeScreen(vm) { tab = it }
+                            TAB_IMPORT -> CameraScreen(vm)
+                            TAB_REMOTE -> RemoteScreen(vm)
+                            TAB_MAP -> MapScreen(vm)
+                            TAB_LOCATION -> LocationScreen(vm)
                             else -> SettingsScreen(vm)
                         }
+                        BackHandler(enabled = tab != TAB_HOME) { tab = if (tab == TAB_SETTINGS) TAB_HOME else TAB_HOME }
                     }
                     ImportDialog(vm)
                 }

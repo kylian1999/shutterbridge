@@ -47,6 +47,8 @@ dependencies {
     implementation("androidx.exifinterface:exifinterface:1.4.1")
     // OpenStreetMap map for the route and photo locations; no API key needed.
     implementation("org.osmdroid:osmdroid-android:6.1.20")
+    // Home screen widget.
+    implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
 
     testImplementation("junit:junit:4.13.2")

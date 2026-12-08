@@ -53,9 +53,9 @@ class CameraLink(private val context: Context, address: String) : GattSession.Li
     private var latest: Fix? = null
 
     fun start() {
-        if (!hasPermission(context)) { state.value = LinkState.Problem("Geen toestemming voor Bluetooth"); return }
-        if (!adapter.isEnabled) { state.value = LinkState.Problem("Bluetooth staat uit op je telefoon"); return }
-        state.value = LinkState.Waiting
+        if (!hasPermission(context)) { set(LinkState.Problem("Geen toestemming voor Bluetooth")); return }
+        if (!adapter.isEnabled) { set(LinkState.Problem("Bluetooth staat uit op je telefoon")); return }
+        set(LinkState.Waiting)
         session = GattSession(context, device, autoConnect = true, listener = this).also { it.connect() }
         main.postDelayed(tick, SEND_INTERVAL_MS)
     }
@@ -71,7 +71,7 @@ class CameraLink(private val context: Context, address: String) : GattSession.Li
             main.postDelayed({ s.close() }, 1500)
         } else s?.close()
         ready = false
-        state.value = LinkState.Off
+        set(LinkState.Off)
     }
 
     /** The newest position; sent with the current time every few seconds. */
@@ -103,18 +103,25 @@ class CameraLink(private val context: Context, address: String) : GattSession.Li
         }
     }
 
+    /** Updates the shared state; the widget redraws when the kind of state changes. */
+    private fun set(next: LinkState) {
+        val changed = next::class != state.value::class
+        state.value = next
+        if (changed) nl.zvcompanion.widget.Widgets.update(context)
+    }
+
     private fun publish() {
-        if (ready) state.value = LinkState.Connected(lastSent, linkOnCamera, sentCount)
+        if (ready) set(LinkState.Connected(lastSent, linkOnCamera, sentCount))
     }
 
     override fun onReady(session: GattSession) {
         if (!session.hasService(SonyBle.LOCATION_SERVICE)) {
-            state.value = LinkState.Problem(
+            set(LinkState.Problem(
                 "De camera biedt geen locatiefunctie aan. Zet op de camera Locatie-info koppelen aan."
-            )
+            ))
             return
         }
-        state.value = LinkState.Connecting
+        set(LinkState.Connecting)
         session.enableNotify(SonyBle.STATUS)
         session.read(SonyBle.CONFIG) { config ->
             timeZoneFields = config == null || SonyBle.wantsTimeZone(config)
@@ -143,7 +150,7 @@ class CameraLink(private val context: Context, address: String) : GattSession.Li
 
     override fun onDisconnected(session: GattSession) {
         ready = false
-        if (this.session != null) state.value = LinkState.Waiting
+        if (this.session != null) set(LinkState.Waiting)
     }
 
     override fun onNotify(id: Int, value: ByteArray) {

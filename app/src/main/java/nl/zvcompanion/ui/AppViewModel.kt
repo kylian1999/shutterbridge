@@ -70,6 +70,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val settings = Settings(app)
     val imported = ImportedStore(app)
     val pairing = CameraPairing(app)
+    val remote = RemoteController(app, viewModelScope, settings)
     private val importer = Importer(app)
     private val thumbs = LruCache<Int, ImageBitmap>(400)
     private var cancelFlag = AtomicBoolean(false)
@@ -82,6 +83,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     val selection: StateFlow<Set<Int>> = _selection
     private val _filter = MutableStateFlow(Filter.ALL)
     val filter: StateFlow<Filter> = _filter
+    private val _overview = MutableStateFlow(Overview())
+    val overview: StateFlow<Overview> = _overview
     private val _mapData = MutableStateFlow<MapData?>(null)
     val mapData: StateFlow<MapData?> = _mapData
     private val _trackPoints = MutableStateFlow(0)
@@ -219,6 +222,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             }
             _selection.value = emptySet()
             val status = withContext(cameraThread) { cam.status() }
+            nl.zvcompanion.data.StatusStore.save(getApplication(), cam.model, status.batteryPercent,
+                status.freeBytes, status.capacityBytes, null, if (cam.viaWifi) "wifi" else "USB")
             _camera.value = CameraState.Ready(cam.model, files, cam.viaWifi, status)
         } catch (e: Exception) {
             _camera.value = CameraState.Failed("Bestanden lezen mislukt: ${e.message}", cam.viaWifi)
@@ -340,6 +345,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         if (LocationService.running.value) LocationService.start(getApplication())
     }
 
+    fun loadOverview() {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            _overview.value = loadOverview(getApplication(), imported.keys.value.size)
+        }
+    }
+
     fun loadMap() {
         viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
             val dir = getApplication<Application>().filesDir
@@ -363,6 +374,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         camera?.close()
         wifi.release()
         pairing.reset()
+        remote.disconnect()
         cameraThread.close()
     }
 

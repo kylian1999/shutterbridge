@@ -48,6 +48,18 @@
                 android:resource="@xml/device_filter" />
         </activity>
 
+        <receiver
+            android:name=".widget.ZvWidgetReceiver"
+            android:exported="true"
+            android:label="ZV Companion">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/zv_widget_info" />
+        </receiver>
+
         <service
             android:name=".geo.LocationService"
             android:exported="false"

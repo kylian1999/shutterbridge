@@ -57,6 +57,7 @@ class LocationService : Service(), LocationListener {
                 locationManager.requestLocationUpdates(p, interval, MIN_DISTANCE_M, this, Looper.getMainLooper())
             }
             _running.value = true
+            nl.zvcompanion.widget.Widgets.update(this)
         } catch (e: SecurityException) {
             // Location permission missing, or started from the background: stop quietly.
             stopSelf()
@@ -92,6 +93,7 @@ class LocationService : Service(), LocationListener {
         cameraLink?.stop()
         cameraLink = null
         _running.value = false
+        nl.zvcompanion.widget.Widgets.update(this)
         super.onDestroy()
     }
 

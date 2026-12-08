@@ -303,7 +303,7 @@ fun SettingsScreen(vm: AppViewModel) {
         }
 
         Section("Over") {
-            Text("ZV Companion 0.1 · overzetten via USB (MTP)", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
+            Text("ZV Companion 0.2 · importeren via USB en wifi, bediening met livebeeld, locatie via Bluetooth", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
         }
     }
 

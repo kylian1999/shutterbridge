@@ -1,3 +1,4 @@
 <resources>
     <string name="app_name">ZV Companion</string>
+    <string name="widget_description">Camera-accu, kaartruimte, locatie naar de camera en route aan/uit</string>
 </resources>

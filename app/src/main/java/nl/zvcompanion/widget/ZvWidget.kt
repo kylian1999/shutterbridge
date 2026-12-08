@@ -1,0 +1,208 @@
+package nl.zvcompanion.widget
+
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.glance.ColorFilter
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.GlanceTheme
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalSize
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionStartActivity
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.updateAll
+import androidx.glance.background
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.Column
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.layout.width
+import androidx.glance.text.FontWeight
+import androidx.glance.text.Text
+import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import nl.zvcompanion.MainActivity
+import nl.zvcompanion.R
+import nl.zvcompanion.data.LastStatus
+import nl.zvcompanion.data.Settings
+import nl.zvcompanion.data.StatusStore
+import nl.zvcompanion.geo.CameraLink
+import nl.zvcompanion.geo.LinkState
+import nl.zvcompanion.geo.LocationService
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private val Bg = ColorProvider(Color(0xFF16181D))
+private val Tile = ColorProvider(Color(0xFF22252C))
+private val TextMain = ColorProvider(Color(0xFFF2F3F5))
+private val TextMuted = ColorProvider(Color(0xFF8C9099))
+private val Orange = ColorProvider(Color(0xFFFF7A1A))
+private val OrangeDim = ColorProvider(Color(0x33FF7A1A))
+private val Green = ColorProvider(Color(0xFF3DDC84))
+
+/** Home screen widget: the camera at a glance, and the route switch. */
+class ZvWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Responsive(setOf(SMALL, WIDE))
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val status = StatusStore.load(context)
+        val s = Settings(context).state.value
+        val tracking = s.tracking
+        val link = CameraLink.state.value
+        val linkText = when {
+            s.bleAddress.isBlank() -> "Niet gekoppeld"
+            !s.locationToCamera -> "Uit"
+            link is LinkState.Connected -> "Verbonden"
+            link is LinkState.Waiting -> "Wacht op camera"
+            link is LinkState.Connecting -> "Verbinden…"
+            link is LinkState.Problem -> "Probleem"
+            LocationService.running.value -> "Start…"
+            else -> "Uit"
+        }
+        val linked = link is LinkState.Connected
+        provideContent {
+            GlanceTheme {
+                if (LocalSize.current.width < 200.dp) Small(status, linked)
+                else Wide(status, tracking, linkText, linked)
+            }
+        }
+    }
+
+    companion object {
+        val SMALL = DpSize(110.dp, 50.dp)
+        val WIDE = DpSize(250.dp, 110.dp)
+    }
+}
+
+@Composable
+private fun Small(status: LastStatus, linked: Boolean) {
+    Row(
+        GlanceModifier.fillMaxSize().background(Bg).cornerRadius(20.dp).padding(12.dp)
+            .clickable(actionStartActivity<MainActivity>()),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(R.drawable.ic_w_battery, Orange, 22)
+        Spacer(GlanceModifier.width(6.dp))
+        Text(status.battery?.let { "$it%" } ?: "--", style = TextStyle(color = TextMain, fontSize = 20.sp, fontWeight = FontWeight.Bold))
+        Spacer(GlanceModifier.defaultWeight())
+        Icon(R.drawable.ic_w_bluetooth, if (linked) Green else TextMuted, 20)
+    }
+}
+
+@Composable
+private fun Wide(status: LastStatus, tracking: Boolean, linkText: String, linked: Boolean) {
+    Column(GlanceModifier.fillMaxSize().background(Bg).cornerRadius(24.dp).padding(14.dp)) {
+        Row(GlanceModifier.fillMaxWidth().clickable(actionStartActivity<MainActivity>()), verticalAlignment = Alignment.CenterVertically) {
+            Box(GlanceModifier.size(32.dp).background(OrangeDim).cornerRadius(16.dp), contentAlignment = Alignment.Center) {
+                Icon(R.drawable.ic_w_camera, Orange, 18)
+            }
+            Spacer(GlanceModifier.width(10.dp))
+            Column(GlanceModifier.defaultWeight()) {
+                Text(status.model.ifBlank { "ZV Companion" }, style = TextStyle(color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Bold))
+                Text(seenText(status), style = TextStyle(color = TextMuted, fontSize = 11.sp), maxLines = 1)
+            }
+        }
+        Spacer(GlanceModifier.height(10.dp))
+        Row(GlanceModifier.fillMaxWidth()) {
+            Metric(R.drawable.ic_w_battery, status.battery?.let { "$it%" } ?: "--", "Accu", GlanceModifier.defaultWeight())
+            Spacer(GlanceModifier.width(8.dp))
+            Metric(R.drawable.ic_w_card, status.freeBytes?.let { gb(it) } ?: "--", "Vrij", GlanceModifier.defaultWeight())
+            Spacer(GlanceModifier.width(8.dp))
+            Metric(R.drawable.ic_w_bluetooth, linkText, "Locatie", GlanceModifier.defaultWeight(), if (linked) Green else Orange)
+        }
+        Spacer(GlanceModifier.height(10.dp))
+        Row(
+            GlanceModifier.fillMaxWidth().background(if (tracking) OrangeDim else Tile).cornerRadius(14.dp)
+                .padding(horizontal = 12.dp, vertical = 8.dp).clickable(actionRunCallback<ToggleRoute>()),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(R.drawable.ic_w_place, if (tracking) Orange else TextMuted, 18)
+            Spacer(GlanceModifier.width(8.dp))
+            Text(if (tracking) "Route wordt bijgehouden" else "Route bijhouden staat uit",
+                style = TextStyle(color = TextMain, fontSize = 13.sp), modifier = GlanceModifier.defaultWeight())
+            Text(if (tracking) "Stop" else "Start", style = TextStyle(color = Orange, fontSize = 13.sp, fontWeight = FontWeight.Bold))
+        }
+    }
+}
+
+@Composable
+private fun Metric(icon: Int, value: String, label: String, modifier: GlanceModifier, tint: ColorProvider = Orange) {
+    Column(modifier.background(Tile).cornerRadius(14.dp).padding(horizontal = 10.dp, vertical = 8.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(icon, tint, 14)
+            Spacer(GlanceModifier.width(4.dp))
+            Text(label, style = TextStyle(color = TextMuted, fontSize = 11.sp))
+        }
+        Text(value, style = TextStyle(color = TextMain, fontSize = 14.sp, fontWeight = FontWeight.Bold), maxLines = 1)
+    }
+}
+
+@Composable
+private fun Icon(res: Int, tint: ColorProvider, size: Int) {
+    Image(ImageProvider(res), null, GlanceModifier.size(size.dp), colorFilter = ColorFilter.tint(tint))
+}
+
+private fun gb(bytes: Long) = String.format(Locale.forLanguageTag("nl-NL"), "%.0f GB", bytes / (1L shl 30).toDouble())
+
+private fun seenText(s: LastStatus): String {
+    if (s.time == 0L) return "Nog niet verbonden"
+    val today = SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(Date()) == SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(Date(s.time))
+    val time = SimpleDateFormat(if (today) "HH:mm" else "d MMM HH:mm", Locale.forLanguageTag("nl-NL")).format(Date(s.time))
+    return "Laatst gezien $time" + if (s.via.isNotBlank()) " via ${s.via}" else ""
+}
+
+/** Turns the route (and with it the camera location link) on or off. */
+class ToggleRoute : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val settings = Settings(context)
+        val on = !settings.state.value.tracking
+        settings.update { it.copy(tracking = on) }
+        runCatching { if (on) LocationService.start(context) else LocationService.stop(context) }
+        ZvWidget().updateAll(context)
+    }
+}
+
+class ZvWidgetReceiver : GlanceAppWidgetReceiver() {
+    override val glanceAppWidget: GlanceAppWidget = ZvWidget()
+}
+
+/** Asks the widgets to redraw; cheap to call often. */
+object Widgets {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var pending: kotlinx.coroutines.Job? = null
+
+    /** Redraws shortly after the last request, so a burst of changes costs one update. */
+    @Synchronized
+    fun update(context: Context) {
+        val app = context.applicationContext
+        pending?.cancel()
+        pending = scope.launch {
+            kotlinx.coroutines.delay(400)
+            runCatching { ZvWidget().updateAll(app) }
+        }
+    }
+}

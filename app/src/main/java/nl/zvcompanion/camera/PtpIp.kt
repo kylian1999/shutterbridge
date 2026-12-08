@@ -96,6 +96,31 @@ class PtpIp private constructor(
         }
     }
 
+    /** Sends operation [code] with a data phase to the camera (e.g. setting a property). */
+    fun operationOut(code: Int, data: ByteArray, vararg params: Int): PtpResult {
+        val tid = ++transaction
+        val body = ByteBuffer.allocate(10 + 4 * params.size).order(ByteOrder.LITTLE_ENDIAN)
+            .putInt(DATAPHASE_OUT).putShort(code.toShort()).putInt(tid)
+        params.forEach { body.putInt(it) }
+        output.write(packet(OPERATION_REQUEST, body.array()))
+        output.write(packet(START_DATA, ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN)
+            .putInt(tid).putLong(data.size.toLong()).array()))
+        output.write(packet(END_DATA, ByteBuffer.allocate(4 + data.size).order(ByteOrder.LITTLE_ENDIAN)
+            .putInt(tid).put(data).array()))
+        output.flush()
+        while (true) {
+            val length = readIntLE(input)
+            val type = readIntLE(input)
+            val remaining = length - 8
+            if (type == OPERATION_RESPONSE) {
+                val response = ByteArray(remaining).also { input.readFully(it) }
+                val resultCode = (response[0].toInt() and 0xFF) or ((response[1].toInt() and 0xFF) shl 8)
+                return PtpResult(resultCode, ByteArray(0))
+            }
+            input.skipFully(remaining)
+        }
+    }
+
     override fun close() {
         if (closed) return
         runCatching { operation(CLOSE_SESSION) }
@@ -122,6 +147,7 @@ class PtpIp private constructor(
         private const val PROBE_REQUEST = 13
         private const val PROBE_RESPONSE = 14
         private const val DATAPHASE_NONE_OR_IN = 1
+        private const val DATAPHASE_OUT = 2
 
         /** Connects and does the PTP/IP handshake on both connections. */
         fun connect(
