@@ -34,6 +34,7 @@ import io.github.kylian1999.shutterbridge.data.ImportedStore
 import io.github.kylian1999.shutterbridge.data.Settings
 import io.github.kylian1999.shutterbridge.geo.CameraPairing
 import io.github.kylian1999.shutterbridge.geo.FoundCamera
+import io.github.kylian1999.shutterbridge.geo.CameraPresence
 import io.github.kylian1999.shutterbridge.geo.LocationService
 import io.github.kylian1999.shutterbridge.geo.TrackStore
 import io.github.kylian1999.shutterbridge.transfer.ImportProgress
@@ -122,6 +123,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         ContextCompat.registerReceiver(app, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         findCamera()
         refreshTrackCount()
+        // After an update Android forgets what to watch; ask again.
+        CameraPresence.observe(app, settings.state.value.bleAddress)
         // The route does not start by itself on opening the app: only the switch starts it.
         if (settings.state.value.tracking && !LocationService.running.value) {
             settings.update { it.copy(tracking = false) }
@@ -345,19 +348,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun pairCamera(camera: FoundCamera) = pairing.pair(camera) { cam ->
         settings.update { it.copy(bleAddress = cam.address, bleName = cam.name, locationToCamera = true) }
-        setTracking(true) // (re)starts the service, which connects to the camera
+        // Without "camera on = app active" the route carries the link; otherwise the screen
+        // offers to set that up next, while the camera is still on.
+        if (!CameraPresence.supported) setTracking(true)
     }
 
     fun setLocationToCamera(on: Boolean) {
         settings.update { it.copy(locationToCamera = on) }
-        if (on) setTracking(true)
-        else if (LocationService.running.value) LocationService.start(getApplication())
+        val app = getApplication<Application>()
+        when {
+            LocationService.active.value -> LocationService.start(app)
+            on && !CameraPresence.isSetUp(app, settings.state.value.bleAddress) -> setTracking(true)
+        }
+    }
+
+    /** Lets Android start the app when the camera turns on. [launch] shows Android's confirmation. */
+    fun setUpCameraPresence(launch: (android.content.IntentSender) -> Unit, done: (Boolean) -> Unit) {
+        val app = getApplication<Application>()
+        CameraPresence.setUp(app, settings.state.value.bleAddress, launch) { ok ->
+            if (ok) {
+                settings.update { it.copy(autoStart = true) }
+                // The camera is on right now (it had to be, to set this up): start the session.
+                LocationService.cameraPresent(app, true)
+            }
+            done(ok)
+        }
+    }
+
+    fun setAutoStart(on: Boolean) {
+        settings.update { it.copy(autoStart = on) }
+        if (!on && LocationService.active.value) LocationService.cameraPresent(getApplication(), false)
     }
 
     fun forgetCamera() {
+        CameraPresence.remove(getApplication(), settings.state.value.bleAddress)
         settings.update { it.copy(bleAddress = "", bleName = "", locationToCamera = false) }
         pairing.reset()
-        if (LocationService.running.value) LocationService.start(getApplication())
+        if (LocationService.active.value) LocationService.start(getApplication())
     }
 
     fun loadOverview() {

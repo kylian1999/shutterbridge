@@ -84,10 +84,11 @@ class CameraWidget : GlanceAppWidget() {
             else -> context.getString(R.string.w_off)
         }
         val linked = link is LinkState.Connected
+        val shutter = CameraLink.remote.value.available
         provideContent {
             GlanceTheme {
-                if (LocalSize.current.width < 200.dp) Small(status, linked)
-                else Wide(context, status, tracking, linkText, linked)
+                if (LocalSize.current.width < 200.dp) Small(status, linked, shutter)
+                else Wide(context, status, tracking, linkText, linked, shutter)
             }
         }
     }
@@ -99,7 +100,7 @@ class CameraWidget : GlanceAppWidget() {
 }
 
 @Composable
-private fun Small(status: LastStatus, linked: Boolean) {
+private fun Small(status: LastStatus, linked: Boolean, shutter: Boolean) {
     Row(
         GlanceModifier.fillMaxSize().background(Bg).cornerRadius(20.dp).padding(12.dp)
             .clickable(actionStartActivity<MainActivity>()),
@@ -109,12 +110,12 @@ private fun Small(status: LastStatus, linked: Boolean) {
         Spacer(GlanceModifier.width(6.dp))
         Text(status.battery?.let { "$it%" } ?: "--", style = TextStyle(color = TextMain, fontSize = 20.sp, fontWeight = FontWeight.Bold))
         Spacer(GlanceModifier.defaultWeight())
-        Icon(R.drawable.ic_w_bluetooth, if (linked) Green else TextMuted, 20)
+        if (shutter) ShutterButton(32) else Icon(R.drawable.ic_w_bluetooth, if (linked) Green else TextMuted, 20)
     }
 }
 
 @Composable
-private fun Wide(context: Context, status: LastStatus, tracking: Boolean, linkText: String, linked: Boolean) {
+private fun Wide(context: Context, status: LastStatus, tracking: Boolean, linkText: String, linked: Boolean, shutter: Boolean) {
     Column(GlanceModifier.fillMaxSize().background(Bg).cornerRadius(24.dp).padding(14.dp)) {
         Row(GlanceModifier.fillMaxWidth().clickable(actionStartActivity<MainActivity>()), verticalAlignment = Alignment.CenterVertically) {
             Box(GlanceModifier.size(32.dp).background(OrangeDim).cornerRadius(16.dp), contentAlignment = Alignment.Center) {
@@ -125,6 +126,7 @@ private fun Wide(context: Context, status: LastStatus, tracking: Boolean, linkTe
                 Text(status.model.ifBlank { "Shutterbridge" }, style = TextStyle(color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Bold))
                 Text(seenText(context, status), style = TextStyle(color = TextMuted, fontSize = 11.sp), maxLines = 1)
             }
+            if (shutter) ShutterButton(40)
         }
         Spacer(GlanceModifier.height(10.dp))
         Row(GlanceModifier.fillMaxWidth()) {
@@ -146,6 +148,24 @@ private fun Wide(context: Context, status: LastStatus, tracking: Boolean, linkTe
                 style = TextStyle(color = TextMain, fontSize = 13.sp), modifier = GlanceModifier.defaultWeight())
             Text(context.getString(if (tracking) R.string.w_stop else R.string.w_start), style = TextStyle(color = Orange, fontSize = 13.sp, fontWeight = FontWeight.Bold))
         }
+    }
+}
+
+/** Takes a photo over Bluetooth; shown while the camera's Bluetooth remote is connected. */
+@Composable
+private fun ShutterButton(size: Int) {
+    Box(
+        GlanceModifier.size(size.dp).background(Orange).cornerRadius((size / 2).dp).clickable(actionRunCallback<TakePhoto>()),
+        contentAlignment = Alignment.Center,
+    ) {
+        Image(ImageProvider(R.drawable.ic_w_shutter), null, GlanceModifier.size((size * 0.65f).dp),
+            colorFilter = ColorFilter.tint(ColorProvider(Color(0xFF1A0E05))))
+    }
+}
+
+class TakePhoto : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        CameraLink.current?.shutter()
     }
 }
 

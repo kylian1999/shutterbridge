@@ -1,5 +1,6 @@
 package io.github.kylian1999.shutterbridge.ui
 
+import androidx.compose.runtime.mutableStateOf
 import kotlin.math.roundToInt
 import io.github.kylian1999.shutterbridge.trp
 import io.github.kylian1999.shutterbridge.tr
@@ -108,6 +109,7 @@ private fun RemoteIntro(vm: AppViewModel, error: String?) {
                 Text(tr(R.string.remote_placeholder), color = Muted)
             }
         }
+        BleRemoteCard(vm)
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(tr(R.string.remote_intro_title), style = MaterialTheme.typography.titleMedium)
@@ -291,5 +293,42 @@ private fun ShutterRow(recording: Boolean, busy: Boolean, onPhoto: () -> Unit, o
                 .clip(CircleShape).background(if (busy) Accent else Color.White).clickable(enabled = !busy, onClick = onPhoto),
         )
         Spacer(Modifier.size(60.dp))
+    }
+}
+
+
+/** Shutter and movie button over Bluetooth: no Wi-Fi, no live view, ready as soon as the camera is on. */
+@Composable
+private fun BleRemoteCard(vm: AppViewModel) {
+    val settings by vm.settings.state.collectAsStateWithLifecycle()
+    val link by io.github.kylian1999.shutterbridge.geo.CameraLink.state.collectAsStateWithLifecycle()
+    val remote by io.github.kylian1999.shutterbridge.geo.CameraLink.remote.collectAsStateWithLifecycle()
+    var busy by remember { mutableStateOf(false) }
+    LaunchedEffect(busy) { if (busy) { kotlinx.coroutines.delay(700); busy = false } }
+    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
+        Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr(R.string.ble_remote_title), style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        when {
+                            settings.bleAddress.isBlank() -> tr(R.string.ble_remote_pair_first)
+                            remote.available && remote.recording -> tr(R.string.ble_remote_recording)
+                            remote.available && remote.focused -> tr(R.string.ble_remote_focused)
+                            remote.available -> tr(R.string.ble_remote_ready, settings.bleName.ifBlank { tr(R.string.camera_generic) })
+                            link is io.github.kylian1999.shutterbridge.geo.LinkState.Connecting -> tr(R.string.link_connecting)
+                            else -> tr(R.string.ble_remote_turn_on)
+                        },
+                        color = if (remote.recording) Rec else Muted, fontSize = 13.sp,
+                    )
+                }
+            }
+            if (remote.available) {
+                ShutterRow(remote.recording, busy,
+                    onPhoto = { busy = io.github.kylian1999.shutterbridge.geo.CameraLink.current?.shutter() == true },
+                    onMovie = { io.github.kylian1999.shutterbridge.geo.CameraLink.current?.record() })
+                Text(tr(R.string.ble_remote_hint), color = Muted, fontSize = 12.sp)
+            }
+        }
     }
 }

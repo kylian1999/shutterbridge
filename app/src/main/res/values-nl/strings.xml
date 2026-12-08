@@ -278,4 +278,22 @@
     <string name="settings_report_sub">Wat je camera ondersteunt, om meer camera\'s te kunnen ondersteunen. Zonder serienummers, adressen of wachtwoorden.</string>
     <string name="settings_report_empty">Verbind eerst een camera (USB, wifi of Bluetooth).</string>
     <string name="action_share">Delen</string>
+    <string name="notif_location_blocked">Locatie heeft \"Altijd toestaan\" nodig als de camera de app start</string>
+    <string name="notif_remote_ready">Bluetooth-ontspanknop klaar</string>
+    <string name="notif_camera_on">Verbonden met je camera</string>
+    <string name="auto_unsupported">Automatisch starten als de camera aangaat kan vanaf Android 13. Gebruik anders de routeschakelaar.</string>
+    <string name="auto_title">Starten als de camera aangaat</string>
+    <string name="auto_setup_sub">Android start Shutterbridge op de achtergrond zodra je camera aangaat, en stopt hem als de camera uitgaat. De camera moet aan staan om dit in te stellen.</string>
+    <string name="auto_setup">Instellen</string>
+    <string name="auto_failed">Dat lukte niet. Staat de camera aan en is hij dichtbij? Probeer het opnieuw.</string>
+    <string name="auto_sub">Locatie en de Bluetooth-ontspanknop lopen alleen terwijl de camera aan staat</string>
+    <string name="auto_bg_location">Om de locatie te sturen als de camera de app heeft gestart, moet locatie voor Shutterbridge op \"Altijd toestaan\" staan.</string>
+    <string name="auto_bg_location_allow">Altijd toestaan</string>
+    <string name="ble_remote_title">Bluetooth-ontspanknop</string>
+    <string name="ble_remote_pair_first">Koppel eerst je camera bij Locatie</string>
+    <string name="ble_remote_recording">Aan het filmen</string>
+    <string name="ble_remote_focused">Scherpgesteld</string>
+    <string name="ble_remote_ready">Klaar · %1$s</string>
+    <string name="ble_remote_turn_on">Zet de camera aan</string>
+    <string name="ble_remote_hint">Gebeurt er niets? Op de camera: MENU → Netwerk → Bluetooth-afstandsbediening: Aan.</string>
 </resources>

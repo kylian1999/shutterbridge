@@ -20,6 +20,8 @@ object SonyBle {
 
     val LOCATION_SERVICE: UUID = UUID.fromString("8000dd00-dd00-ffff-ffff-ffffffffffff")
     val PAIRING_SERVICE: UUID = UUID.fromString("8000ee00-ee00-ffff-ffff-ffffffffffff")
+    /** The camera's Bluetooth remote (MENU → Network → Bluetooth Rmt Ctrl must be On). */
+    val REMOTE_SERVICE: UUID = UUID.fromString("8000ff00-ff00-ffff-ffff-ffffffffffff")
     val CCCD: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
 
     const val STATUS = 0xDD01 // notify: location link on/off on the camera
@@ -28,6 +30,16 @@ object SonyBle {
     const val LOCK = 0xDD30 // newer firmware: write 1 before sending, 0 when done
     const val ENABLE = 0xDD31
     const val PAIR = 0xEE01
+    const val REMOTE_COMMAND = 0xFF01 // write: button presses
+    const val REMOTE_STATUS = 0xFF02 // notify: 02 3F xx focus, 02 A0 xx shutter, 02 D5 xx recording (0x20 = on)
+
+    // Button presses as Sony's own Bluetooth remotes send them: release, then press.
+    val FOCUS_UP = byteArrayOf(0x01, 0x06)
+    val FOCUS_DOWN = byteArrayOf(0x01, 0x07)
+    val SHUTTER_UP = byteArrayOf(0x01, 0x08)
+    val SHUTTER_DOWN = byteArrayOf(0x01, 0x09)
+    val RECORD_UP = byteArrayOf(0x01, 0x0E)
+    val RECORD_DOWN = byteArrayOf(0x01, 0x0F)
 
     /** Starts pairing on a camera that shows its Bluetooth pairing screen. */
     val PAIR_COMMAND = byteArrayOf(0x06, 0x08, 0x01, 0x00, 0x00, 0x00, 0x00)

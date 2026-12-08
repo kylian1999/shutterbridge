@@ -20,6 +20,8 @@ data class AppSettings(
     val bleAddress: String = "",
     val bleName: String = "",
     val locationToCamera: Boolean = false,
+    /** Start in the background when the paired camera turns on, stop when it turns off. */
+    val autoStart: Boolean = true,
 )
 
 class Settings(context: Context) {
@@ -39,6 +41,7 @@ class Settings(context: Context) {
         bleAddress = prefs.getString("bleAddress", "")!!,
         bleName = prefs.getString("bleName", "")!!,
         locationToCamera = prefs.getBoolean("locationToCamera", false),
+        autoStart = prefs.getBoolean("autoStart", true),
     )
 
     fun update(change: (AppSettings) -> AppSettings) {
@@ -55,6 +58,7 @@ class Settings(context: Context) {
             .putString("bleAddress", s.bleAddress)
             .putString("bleName", s.bleName)
             .putBoolean("locationToCamera", s.locationToCamera)
+            .putBoolean("autoStart", s.autoStart)
             .apply()
         _state.value = s
     }

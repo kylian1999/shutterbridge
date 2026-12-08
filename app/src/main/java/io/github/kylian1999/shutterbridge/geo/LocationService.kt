@@ -27,6 +27,9 @@ class LocationService : Service(), LocationListener {
     private var lastSaved: Fix? = null
     private var count = 0
     private var cameraLink: CameraLink? = null
+    private var cameraLinkSendsLocation = false
+    /** True when location could not be used (no "Allow all the time" while started in the background). */
+    private var locationBlocked = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -37,37 +40,85 @@ class LocationService : Service(), LocationListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            quit()
+        when (intent?.action) {
+            ACTION_STOP -> { quit(); return START_NOT_STICKY }
+            ACTION_CAMERA_ON -> cameraHere = true
+            ACTION_CAMERA_OFF -> cameraHere = false
+        }
+        val s = io.github.kylian1999.shutterbridge.data.Settings(this).state.value
+        val route = s.tracking
+        val paired = s.bleAddress.isNotBlank()
+        // Runs while the route is on, or while the paired camera is on.
+        if (!route && !(cameraHere && paired)) {
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
             return START_NOT_STICKY
         }
+        val wantLocation = route || s.locationToCamera
+        val bluetooth = paired && CameraLink.hasPermission(this)
         createChannel()
-        try {
-            startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
-            val s = io.github.kylian1999.shutterbridge.data.Settings(this).state.value
-            val linked = s.locationToCamera && s.bleAddress.isNotBlank()
-            if (linked && cameraLink == null) {
-                cameraLink = CameraLink(this, s.bleAddress).also { it.start() }
-            } else if (!linked) {
-                cameraLink?.stop()
-                cameraLink = null
-            }
+        locationBlocked = false
+        var locationOk = wantLocation
+        var started = startForegroundWith(wantLocation, bluetooth)
+        if (!started && wantLocation && bluetooth) {
+            // Started by the camera in the background without "Allow all the time": remote only.
+            started = startForegroundWith(false, true)
+            locationOk = false
+            locationBlocked = started
+        }
+        if (!started) {
+            // No permission at all, or not allowed to start from the background.
+            stopSelf()
+            return START_NOT_STICKY
+        }
+        val linkWanted = paired && (cameraHere || s.locationToCamera)
+        val sendLocation = s.locationToCamera && locationOk
+        if (!linkWanted || cameraLinkSendsLocation != sendLocation) {
+            cameraLink?.stop()
+            cameraLink = null
+        }
+        if (linkWanted && cameraLink == null) {
+            cameraLink = CameraLink(this, s.bleAddress, sendLocation).also { it.start() }
+            cameraLinkSendsLocation = sendLocation
+        }
+        locationManager.removeUpdates(this)
+        if (locationOk && wantLocation) {
             val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
                 .filter { locationManager.allProviders.contains(it) }
-            locationManager.removeUpdates(this)
             // The camera gets a fresh position every few seconds, so ask the GPS more often then.
-            val interval = if (linked) LINKED_INTERVAL_MS else INTERVAL_MS
-            for (p in providers) {
-                locationManager.requestLocationUpdates(p, interval, MIN_DISTANCE_M, this, Looper.getMainLooper())
+            val interval = if (sendLocation) LINKED_INTERVAL_MS else INTERVAL_MS
+            try {
+                for (p in providers) {
+                    locationManager.requestLocationUpdates(p, interval, MIN_DISTANCE_M, this, Looper.getMainLooper())
+                }
+            } catch (e: SecurityException) {
+                locationBlocked = true
             }
-            _running.value = true
-            io.github.kylian1999.shutterbridge.widget.Widgets.update(this)
-        } catch (e: SecurityException) {
-            // Location permission missing, or started from the background: stop quietly.
-            stopSelf()
         }
-        // Never restarted by the system: the route only runs while the user wants it to.
+        _running.value = route
+        _active.value = true
+        getSystemService(NotificationManager::class.java).notify(NOTIFICATION_ID, notification())
+        io.github.kylian1999.shutterbridge.widget.Widgets.update(this)
+        // Never restarted by the system: it only runs while the user or the camera wants it to.
         return START_NOT_STICKY
+    }
+
+    /**
+     * Becomes a foreground service of the needed types; false if Android refuses. Location from
+     * the background needs "Allow all the time"; without it the caller retries without location.
+     */
+    private fun startForegroundWith(location: Boolean, bluetooth: Boolean): Boolean {
+        var types = 0
+        if (location) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION
+        if (bluetooth) types = types or ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE
+        if (types == 0) return false
+        return try {
+            startForeground(NOTIFICATION_ID, notification(), types)
+            true
+        } catch (e: Exception) {
+            android.util.Log.w("Shutterbridge", "Foreground start (location=$location) refused: ${e.message}")
+            false
+        }
     }
 
     /** Swiping the app away from recent apps closes it completely, the route included. */
@@ -79,6 +130,7 @@ class LocationService : Service(), LocationListener {
     /** Turns the route off for good (until switched on again) and stops the service. */
     private fun quit() {
         io.github.kylian1999.shutterbridge.data.Settings(this).update { it.copy(tracking = false) }
+        cameraHere = false
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -111,6 +163,8 @@ class LocationService : Service(), LocationListener {
         cameraLink?.stop()
         cameraLink = null
         _running.value = false
+        _active.value = false
+        cameraHere = false
         io.github.kylian1999.shutterbridge.widget.Widgets.update(this)
         super.onDestroy()
     }
@@ -124,12 +178,21 @@ class LocationService : Service(), LocationListener {
         val open = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
-        val text = lastSaved?.let {
-            getString(R.string.notif_points, count, DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it.time)))
-        } ?: getString(R.string.notif_waiting)
+        val text = when {
+            locationBlocked -> getString(R.string.notif_location_blocked)
+            lastSaved != null -> getString(R.string.notif_points, count,
+                DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(lastSaved!!.time)))
+            cameraLink != null && !cameraLinkSendsLocation -> getString(R.string.notif_remote_ready)
+            else -> getString(R.string.notif_waiting)
+        }
+        val title = when {
+            cameraLink != null && cameraLinkSendsLocation -> R.string.notif_to_camera
+            cameraLink != null -> R.string.notif_camera_on
+            else -> R.string.notif_tracking
+        }
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentTitle(getString(if (cameraLink != null) R.string.notif_to_camera else R.string.notif_tracking))
+            .setContentTitle(getString(title))
             .setContentText(text)
             .setContentIntent(open)
             .setOngoing(true)
@@ -143,6 +206,11 @@ class LocationService : Service(), LocationListener {
     companion object {
         private const val CHANNEL = "tracking"
         private const val ACTION_STOP = "stop"
+        private const val ACTION_CAMERA_ON = "camera-on"
+        private const val ACTION_CAMERA_OFF = "camera-off"
+
+        /** Whether the paired camera is on, as Android's companion device service last said. */
+        @Volatile private var cameraHere = false
         private const val NOTIFICATION_ID = 1
         private const val INTERVAL_MS = 30_000L
         private const val MIN_DISTANCE_M = 0f
@@ -152,7 +220,11 @@ class LocationService : Service(), LocationListener {
         private const val MAX_ACCURACY_M = 150f
 
         private val _running = MutableStateFlow(false)
+        /** True while the route is being recorded. */
         val running: StateFlow<Boolean> = _running
+        private val _active = MutableStateFlow(false)
+        /** True while the service runs at all: for the route, the camera, or both. */
+        val active: StateFlow<Boolean> = _active
         private val _lastFix = MutableStateFlow<Fix?>(null)
         val lastFix: StateFlow<Fix?> = _lastFix
 
@@ -160,8 +232,17 @@ class LocationService : Service(), LocationListener {
             context.startForegroundService(Intent(context, LocationService::class.java))
         }
 
+        /** Turns the route off; the service keeps running if the camera is on. */
         fun stop(context: Context) {
-            context.stopService(Intent(context, LocationService::class.java))
+            if (cameraHere) start(context) else context.stopService(Intent(context, LocationService::class.java))
+        }
+
+        /** The paired camera turned on or off (from [CameraPresenceService]). */
+        fun cameraPresent(context: Context, present: Boolean) {
+            if (!present && !_active.value) { cameraHere = false; return }
+            val intent = Intent(context, LocationService::class.java).setAction(if (present) ACTION_CAMERA_ON else ACTION_CAMERA_OFF)
+            runCatching { context.startForegroundService(intent) }
+                .onFailure { android.util.Log.w("Shutterbridge", "Could not start for the camera: ${it.message}") }
         }
     }
 }

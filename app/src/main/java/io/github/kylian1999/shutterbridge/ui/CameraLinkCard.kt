@@ -1,5 +1,9 @@
 package io.github.kylian1999.shutterbridge.ui
 
+import androidx.compose.ui.platform.LocalContext
+import io.github.kylian1999.shutterbridge.geo.CameraPresence
+import android.os.Build
+import androidx.activity.result.IntentSenderRequest
 import io.github.kylian1999.shutterbridge.trp
 import io.github.kylian1999.shutterbridge.tr
 import io.github.kylian1999.shutterbridge.R
@@ -100,6 +104,8 @@ fun CameraLinkCard(vm: AppViewModel) {
                     color = Muted, fontSize = 13.sp,
                 )
                 HorizontalDivider()
+                AutoStartArea(vm, s)
+                HorizontalDivider()
                 TextButton(onClick = vm::forgetCamera) { Text(tr(R.string.link_forget)) }
             }
             if (denied) Text(
@@ -164,3 +170,55 @@ private fun linkText(link: LinkState, on: Boolean): String = when {
         is LinkState.Problem -> link.message
     }
 }
+
+
+/** "Camera on = app active": set up once, then a switch; plus background location for it. */
+@Composable
+private fun AutoStartArea(vm: AppViewModel, s: io.github.kylian1999.shutterbridge.data.AppSettings) {
+    val context = LocalContext.current
+    if (!CameraPresence.supported) {
+        Text(tr(R.string.auto_unsupported), color = Muted, fontSize = 13.sp)
+        return
+    }
+    var setUp by remember(s.bleAddress) { mutableStateOf(CameraPresence.isSetUp(context, s.bleAddress)) }
+    var failed by remember { mutableStateOf(false) }
+    val dialog = rememberLauncherForActivityResult(ActivityResultContracts.StartIntentSenderForResult()) { }
+    if (!setUp) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tr(R.string.auto_title))
+            Text(tr(R.string.auto_setup_sub), color = Muted, fontSize = 13.sp)
+            OutlinedButton(onClick = {
+                failed = false
+                vm.setUpCameraPresence({ sender -> dialog.launch(IntentSenderRequest.Builder(sender).build()) }) { ok ->
+                    setUp = ok
+                    failed = !ok
+                }
+            }) { Text(tr(R.string.auto_setup)) }
+            if (failed) Text(tr(R.string.auto_failed), color = MaterialTheme.colorScheme.error, fontSize = 13.sp)
+        }
+        return
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text(tr(R.string.auto_title))
+            Text(tr(R.string.auto_sub), color = Muted, fontSize = 13.sp)
+        }
+        Spacer(Modifier.width(12.dp))
+        Switch(checked = s.autoStart, onCheckedChange = vm::setAutoStart)
+    }
+    // Sending location after a background start needs "Allow all the time".
+    if (s.autoStart && s.locationToCamera && Build.VERSION.SDK_INT >= 29) {
+        var granted by remember { mutableStateOf(hasBackgroundLocation(context)) }
+        val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted = it || hasBackgroundLocation(context) }
+        if (!granted) Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(tr(R.string.auto_bg_location), color = Muted, fontSize = 13.sp)
+            OutlinedButton(onClick = { ask.launch(Manifest.permission.ACCESS_BACKGROUND_LOCATION) }) {
+                Text(tr(R.string.auto_bg_location_allow))
+            }
+        }
+    }
+}
+
+private fun hasBackgroundLocation(context: android.content.Context): Boolean =
+    androidx.core.content.ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
+        android.content.pm.PackageManager.PERMISSION_GRANTED

@@ -38,17 +38,28 @@ sealed interface LinkState {
     data class Problem(val message: String) : LinkState
 }
 
+/** The camera's Bluetooth remote: whether it is there, and what the camera reports. */
+data class BleRemote(
+    val available: Boolean = false,
+    val focused: Boolean = false,
+    val recording: Boolean = false,
+    /** When the camera last reported a photo taken. */
+    val lastShot: Long = 0,
+)
+
 /**
- * Keeps a paired Sony camera supplied with the phone's location and time over Bluetooth LE.
- * Runs inside [LocationService]: Android reconnects by itself whenever the camera turns on.
+ * The Bluetooth LE connection to a paired Sony camera: sends it the phone's location and time
+ * (if [sendLocation]) and works as a shutter remote. Runs inside [LocationService]: Android
+ * reconnects by itself whenever the camera turns on.
  */
 @SuppressLint("MissingPermission")
-class CameraLink(private val context: Context, address: String) : GattSession.Listener {
+class CameraLink(private val context: Context, address: String, private val sendLocation: Boolean) : GattSession.Listener {
     private val main = Handler(Looper.getMainLooper())
     private val adapter = context.getSystemService(BluetoothManager::class.java).adapter
     private val device: BluetoothDevice = adapter.getRemoteDevice(address)
     private var session: GattSession? = null
     private var ready = false
+    private var connected = false
     private var timeZoneFields = true
     private var lastSent = 0L
     private var sentCount = 0
@@ -59,6 +70,7 @@ class CameraLink(private val context: Context, address: String) : GattSession.Li
         if (!hasPermission(context)) { set(LinkState.Problem(tr(R.string.err_no_bt_permission))); return }
         if (!adapter.isEnabled) { set(LinkState.Problem(tr(R.string.err_bt_off))); return }
         set(LinkState.Waiting)
+        current = this
         session = GattSession(context, device, autoConnect = true, listener = this).also { it.connect() }
         main.postDelayed(tick, SEND_INTERVAL_MS)
     }
@@ -74,7 +86,35 @@ class CameraLink(private val context: Context, address: String) : GattSession.Li
             main.postDelayed({ s.close() }, 1500)
         } else s?.close()
         ready = false
+        connected = false
+        if (current === this) current = null
+        remote.value = BleRemote()
         set(LinkState.Off)
+    }
+
+    /** Half press, full press, release: one photo, like the shutter button on a Sony remote. */
+    fun shutter(): Boolean {
+        val s = session?.takeIf { remote.value.available } ?: return false
+        s.write(SonyBle.REMOTE_COMMAND, SonyBle.FOCUS_DOWN)
+        main.postDelayed({ s.write(SonyBle.REMOTE_COMMAND, SonyBle.SHUTTER_DOWN) }, 300)
+        main.postDelayed({ s.write(SonyBle.REMOTE_COMMAND, SonyBle.SHUTTER_UP) }, 450)
+        main.postDelayed({ s.write(SonyBle.REMOTE_COMMAND, SonyBle.FOCUS_UP) }, 500)
+        return true
+    }
+
+    /** Holds (true) or lets go of (false) the half press that focuses. */
+    fun focus(down: Boolean): Boolean {
+        val s = session?.takeIf { remote.value.available } ?: return false
+        s.write(SonyBle.REMOTE_COMMAND, if (down) SonyBle.FOCUS_DOWN else SonyBle.FOCUS_UP)
+        return true
+    }
+
+    /** Presses the movie button: starts or stops recording. */
+    fun record(): Boolean {
+        val s = session?.takeIf { remote.value.available } ?: return false
+        s.write(SonyBle.REMOTE_COMMAND, SonyBle.RECORD_DOWN)
+        main.postDelayed({ s.write(SonyBle.REMOTE_COMMAND, SonyBle.RECORD_UP) }, 150)
+        return true
     }
 
     /** The newest position; sent with the current time every few seconds. */
@@ -114,11 +154,20 @@ class CameraLink(private val context: Context, address: String) : GattSession.Li
     }
 
     private fun publish() {
-        if (ready) set(LinkState.Connected(lastSent, linkOnCamera, sentCount))
+        if (connected) set(LinkState.Connected(lastSent, linkOnCamera, sentCount))
     }
 
     override fun onReady(session: GattSession) {
         Diagnostics.record("bluetooth", listOf("Camera: ${device.name ?: "?"}") + session.describe())
+        connected = true
+        if (session.hasService(SonyBle.REMOTE_SERVICE)) {
+            session.enableNotify(SonyBle.REMOTE_STATUS) { ok -> Log.i(TAG, "Remote status notifications: $ok") }
+            remote.value = BleRemote(available = true)
+        }
+        if (!sendLocation) {
+            publish()
+            return
+        }
         if (!session.hasService(SonyBle.LOCATION_SERVICE)) {
             set(LinkState.Problem(
                 tr(R.string.err_no_location_service)
@@ -155,10 +204,24 @@ class CameraLink(private val context: Context, address: String) : GattSession.Li
 
     override fun onDisconnected(session: GattSession) {
         ready = false
+        connected = false
+        remote.value = BleRemote()
         if (this.session != null) set(LinkState.Waiting)
     }
 
     override fun onNotify(id: Int, value: ByteArray) {
+        if (id == SonyBle.REMOTE_STATUS && value.size >= 3 && value[0].toInt() == 0x02) {
+            val on = value[2].toInt() and 0xFF == 0x20
+            val r = remote.value
+            remote.value = when (value[1].toInt() and 0xFF) {
+                0x3F -> r.copy(focused = on)
+                0xA0 -> if (on) r.copy(lastShot = System.currentTimeMillis()) else r
+                0xD5 -> r.copy(recording = on)
+                else -> r
+            }
+            Log.i(TAG, "Remote status ${value.joinToString(" ") { "%02x".format(it) }}")
+            return
+        }
         // 03 01 02 01 = location link switched on on the camera, ... 00 = off
         if (id == SonyBle.STATUS && value.size >= 4) {
             val on = value[3].toInt() != 0
@@ -176,6 +239,11 @@ class CameraLink(private val context: Context, address: String) : GattSession.Li
         private const val MAX_FIX_AGE_MS = 10 * 60_000L
 
         val state = MutableStateFlow<LinkState>(LinkState.Off)
+        val remote = MutableStateFlow(BleRemote())
+
+        /** The running link, for the shutter buttons in the app and the widget. */
+        @Volatile var current: CameraLink? = null
+            private set
 
         fun hasPermission(context: Context): Boolean = permissions().all {
             ContextCompat.checkSelfPermission(context, it) == PackageManager.PERMISSION_GRANTED

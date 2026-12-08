@@ -279,4 +279,22 @@
     <string name="settings_report_sub">What your camera supports, for adding support for more cameras. No serial numbers, addresses or passwords.</string>
     <string name="settings_report_empty">Connect a camera first (USB, Wi-Fi or Bluetooth).</string>
     <string name="action_share">Share</string>
+    <string name="notif_location_blocked">Location needs \"Allow all the time\" when the camera starts the app</string>
+    <string name="notif_remote_ready">Bluetooth remote ready</string>
+    <string name="notif_camera_on">Connected to your camera</string>
+    <string name="auto_unsupported">Starting automatically when the camera turns on needs Android 13 or newer. Use the route switch instead.</string>
+    <string name="auto_title">Start when the camera turns on</string>
+    <string name="auto_setup_sub">Android starts Shutterbridge in the background when your camera turns on, and stops it when the camera turns off. The camera must be on to set this up.</string>
+    <string name="auto_setup">Set up</string>
+    <string name="auto_failed">Did not work. Is the camera on and nearby? Try again.</string>
+    <string name="auto_sub">Location and the Bluetooth remote run only while the camera is on</string>
+    <string name="auto_bg_location">To send the location when the camera started the app, Android needs location set to \"Allow all the time\" for Shutterbridge.</string>
+    <string name="auto_bg_location_allow">Allow all the time</string>
+    <string name="ble_remote_title">Bluetooth remote</string>
+    <string name="ble_remote_pair_first">Pair your camera under Location first</string>
+    <string name="ble_remote_recording">Recording</string>
+    <string name="ble_remote_focused">In focus</string>
+    <string name="ble_remote_ready">Ready · %1$s</string>
+    <string name="ble_remote_turn_on">Turn the camera on</string>
+    <string name="ble_remote_hint">Nothing happens? On the camera: MENU → Network → Bluetooth Rmt Ctrl: On.</string>
 </resources>
