@@ -37,6 +37,10 @@ class LocationService : Service(), LocationListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            quit()
+            return START_NOT_STICKY
+        }
         createChannel()
         try {
             startForeground(NOTIFICATION_ID, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
@@ -62,7 +66,21 @@ class LocationService : Service(), LocationListener {
             // Location permission missing, or started from the background: stop quietly.
             stopSelf()
         }
-        return START_STICKY
+        // Never restarted by the system: the route only runs while the user wants it to.
+        return START_NOT_STICKY
+    }
+
+    /** Swiping the app away from recent apps closes it completely, the route included. */
+    override fun onTaskRemoved(rootIntent: Intent?) {
+        quit()
+        super.onTaskRemoved(rootIntent)
+    }
+
+    /** Turns the route off for good (until switched on again) and stops the service. */
+    private fun quit() {
+        io.github.kylian1999.shutterbridge.data.Settings(this).update { it.copy(tracking = false) }
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        stopSelf()
     }
 
     override fun onLocationChanged(location: Location) {
@@ -115,11 +133,16 @@ class LocationService : Service(), LocationListener {
             .setContentText(text)
             .setContentIntent(open)
             .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .addAction(Notification.Action.Builder(null, getString(R.string.w_stop),
+                PendingIntent.getService(this, 1, Intent(this, LocationService::class.java).setAction(ACTION_STOP),
+                    PendingIntent.FLAG_IMMUTABLE)).build())
             .build()
     }
 
     companion object {
         private const val CHANNEL = "tracking"
+        private const val ACTION_STOP = "stop"
         private const val NOTIFICATION_ID = 1
         private const val INTERVAL_MS = 30_000L
         private const val MIN_DISTANCE_M = 0f

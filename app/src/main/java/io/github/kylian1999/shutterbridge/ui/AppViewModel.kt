@@ -122,8 +122,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         ContextCompat.registerReceiver(app, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         findCamera()
         refreshTrackCount()
+        // The route does not start by itself on opening the app: only the switch starts it.
         if (settings.state.value.tracking && !LocationService.running.value) {
-            runCatching { LocationService.start(app) }
+            settings.update { it.copy(tracking = false) }
         }
     }
 
