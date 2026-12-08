@@ -228,6 +228,13 @@ class MtpCamera private constructor(
                 }
 
         fun open(usb: UsbManager, device: UsbDevice): MtpCamera {
+            val hasPtp = (0 until device.interfaceCount).any {
+                device.getInterface(it).interfaceClass == UsbConstants.USB_CLASS_STILL_IMAGE
+            }
+            if (!hasPtp) throw IOException(
+                "De camera staat op Massaopslag. Zet hem op MTP: MENU → Netwerk → USB-verbinding → MTP " +
+                    "(of Instellingen → USB-verbinding), en sluit de kabel opnieuw aan."
+            )
             // After an app kill or a refused request the camera's pipes can be stuck; MtpDevice
             // then "opens" but answers nothing. Clean up and try again, each time on a fresh
             // connection because closing an MtpDevice may take its connection with it.
