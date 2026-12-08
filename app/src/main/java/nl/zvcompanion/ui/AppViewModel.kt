@@ -1,5 +1,8 @@
 package nl.zvcompanion.ui
 
+import nl.zvcompanion.trp
+import nl.zvcompanion.tr
+import nl.zvcompanion.R
 import android.app.Application
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
@@ -58,7 +61,11 @@ sealed interface ImportState {
     data class Done(val result: ImportResult) : ImportState
 }
 
-enum class Filter(val label: String) { ALL("Alles"), PHOTOS("Foto's"), VIDEOS("Video's"), NEW("Nieuw") }
+enum class Filter(@androidx.annotation.StringRes val labelId: Int) {
+    ALL(R.string.filter_all), PHOTOS(R.string.filter_photos), VIDEOS(R.string.filter_videos), NEW(R.string.filter_new);
+
+    val label: String get() = tr(labelId)
+}
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val usb = app.getSystemService(UsbManager::class.java)
@@ -97,7 +104,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 ACTION_PERMISSION -> if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false) && device != null) {
                     connect(device)
                 } else {
-                    _camera.value = CameraState.Failed("Geen toestemming voor de USB-verbinding. Tik op Opnieuw.")
+                    _camera.value = CameraState.Failed(tr(R.string.err_usb_denied))
                 }
                 UsbManager.ACTION_USB_DEVICE_ATTACHED -> device?.let { onDeviceAttached(it) }
                 UsbManager.ACTION_USB_DEVICE_DETACHED ->
@@ -161,7 +168,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 connecting = false
                 loadFiles(cam)
             } catch (e: Exception) {
-                _camera.value = CameraState.Failed(e.message ?: "Verbinden mislukt")
+                _camera.value = CameraState.Failed(e.message ?: tr(R.string.err_connect))
             } finally {
                 connecting = false
             }
@@ -174,8 +181,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     /** Joins the camera's Wi-Fi network and opens a PTP/IP session. */
+    /** Remote control and Wi-Fi import share the camera's single connection: one at a time. */
+    fun connectRemote() {
+        if (camera?.viaWifi == true || _camera.value.let { it is CameraState.Reading && it.viaWifi }) disconnectWifi()
+        remote.connect()
+    }
+
     fun connectWifi() {
         if (camera != null) return
+        if (remote.state.value !is RemoteState.Off) remote.disconnect()
         val s = settings.state.value
         if (s.wifiSsid.isBlank() || s.wifiPassword.isBlank()) return
         viewModelScope.launch {
@@ -204,7 +218,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: Exception) {
                 android.util.Log.w("ZVCompanion", "Wi-Fi connect failed", e)
                 wifi.release()
-                _camera.value = CameraState.Failed(e.message ?: "Verbinden via wifi mislukt", viaWifi = true)
+                _camera.value = CameraState.Failed(e.message ?: tr(R.string.err_connect_wifi), viaWifi = true)
             }
         }
     }
@@ -226,7 +240,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 status.freeBytes, status.capacityBytes, null, if (cam.viaWifi) "wifi" else "USB")
             _camera.value = CameraState.Ready(cam.model, files, cam.viaWifi, status)
         } catch (e: Exception) {
-            _camera.value = CameraState.Failed("Bestanden lezen mislukt: ${e.message}", cam.viaWifi)
+            _camera.value = CameraState.Failed(tr(R.string.err_read_files, e.message ?: ""), cam.viaWifi)
         }
     }
 

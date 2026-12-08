@@ -1,5 +1,7 @@
 package nl.zvcompanion.camera
 
+import nl.zvcompanion.tr
+import nl.zvcompanion.R
 import android.os.ParcelFileDescriptor
 import android.os.SystemClock
 import android.util.Log
@@ -32,13 +34,13 @@ class WifiCamera private constructor(private val ptp: PtpIp) : CameraSource {
     private var storage = 0
 
     private fun start() {
-        check(ptp.operation(GET_DEVICE_INFO).ok, "De camera reageert niet")
-        check(ptp.operation(SDIO_OPEN_SESSION, 1, FUNCTION_CONTENTS_TRANSFER).ok, "Kan geen sessie openen")
-        check(ptp.operation(SDIO_CONNECT, 1, 0, 0).ok, "Handshake met de camera mislukt")
-        check(ptp.operation(SDIO_CONNECT, 2, 0, 0).ok, "Handshake met de camera mislukt")
+        check(ptp.operation(GET_DEVICE_INFO).ok, tr(R.string.err_not_responding))
+        check(ptp.operation(SDIO_OPEN_SESSION, 1, FUNCTION_CONTENTS_TRANSFER).ok, tr(R.string.err_no_session))
+        check(ptp.operation(SDIO_CONNECT, 1, 0, 0).ok, tr(R.string.err_handshake))
+        check(ptp.operation(SDIO_CONNECT, 2, 0, 0).ok, tr(R.string.err_handshake))
         ptp.operation(SDIO_GET_EXT_DEVICE_INFO, PROTOCOL_VERSION)
-        check(ptp.operation(SDIO_CONNECT, 3, 0, 0).ok, "Handshake met de camera mislukt")
-        check(ptp.operation(SET_CONTENTS_TRANSFER_MODE, 2, 1, 0).ok, "De camera geeft de kaart niet vrij")
+        check(ptp.operation(SDIO_CONNECT, 3, 0, 0).ok, tr(R.string.err_handshake))
+        check(ptp.operation(SET_CONTENTS_TRANSFER_MODE, 2, 1, 0).ok, tr(R.string.err_card_not_released))
 
         // The card shows up a moment later.
         repeat(40) {
@@ -50,7 +52,7 @@ class WifiCamera private constructor(private val ptp: PtpIp) : CameraSource {
             }
             Thread.sleep(250)
         }
-        throw IOException("De camera geeft de kaart niet vrij. Staat hij op het verzendscherm?")
+        throw IOException(tr(R.string.err_card_not_released_send))
     }
 
     override fun listFiles(onProgress: (Int) -> Unit): List<CameraFile> {
@@ -110,7 +112,7 @@ class WifiCamera private constructor(private val ptp: PtpIp) : CameraSource {
                 GET_PARTIAL_LARGE_OBJECT, file.handle, offset.toInt(), (offset ushr 32).toInt(), want,
                 sink = counting,
             )
-            if (!result.ok || offset == before) throw IOException("Overzetten van ${file.name} mislukt")
+            if (!result.ok || offset == before) throw IOException(tr(R.string.err_transfer_failed, file.name))
         }
         out.flush()
         val seconds = (SystemClock.elapsedRealtime() - started) / 1000.0

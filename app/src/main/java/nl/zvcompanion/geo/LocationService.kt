@@ -98,7 +98,7 @@ class LocationService : Service(), LocationListener {
     }
 
     private fun createChannel() {
-        val channel = NotificationChannel(CHANNEL, "Locatie bijhouden", NotificationManager.IMPORTANCE_LOW)
+        val channel = NotificationChannel(CHANNEL, getString(R.string.notif_channel), NotificationManager.IMPORTANCE_LOW)
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
@@ -107,11 +107,11 @@ class LocationService : Service(), LocationListener {
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
         )
         val text = lastSaved?.let {
-            "$count punten deze sessie · laatste om ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it.time))}"
-        } ?: "Wachten op de eerste locatie…"
+            getString(R.string.notif_points, count, DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(it.time)))
+        } ?: getString(R.string.notif_waiting)
         return Notification.Builder(this, CHANNEL)
             .setSmallIcon(android.R.drawable.ic_menu_mylocation)
-            .setContentTitle(if (cameraLink != null) "Locatie gaat naar je camera" else "Locatie wordt bijgehouden voor je camera")
+            .setContentTitle(getString(if (cameraLink != null) R.string.notif_to_camera else R.string.notif_tracking))
             .setContentText(text)
             .setContentIntent(open)
             .setOngoing(true)

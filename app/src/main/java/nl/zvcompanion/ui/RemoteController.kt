@@ -1,5 +1,7 @@
 package nl.zvcompanion.ui
 
+import nl.zvcompanion.tr
+import nl.zvcompanion.R
 import android.app.Application
 import android.graphics.BitmapFactory
 import android.util.Log
@@ -51,7 +53,7 @@ class RemoteController(private val app: Application, private val scope: Coroutin
     fun connect() {
         if (loop?.isActive == true) return
         val s = settings.state.value
-        if (s.wifiSsid.isBlank()) { _state.value = RemoteState.Failed("Vul eerst bij Importeren → wifi de netwerknaam van de camera in."); return }
+        if (s.wifiSsid.isBlank()) { _state.value = RemoteState.Failed(tr(R.string.err_need_wifi_name)); return }
         loop = scope.launch {
             _state.value = RemoteState.Connecting
             try {
@@ -60,15 +62,16 @@ class RemoteController(private val app: Application, private val scope: Coroutin
                     var last: Exception? = null
                     repeat(3) { attempt ->
                         try { return@withContext RemoteCamera.open(link.network.socketFactory, link.cameraAddress) }
-                        catch (e: Exception) { last = e; Thread.sleep(1000L * (attempt + 1)) }
+                        catch (e: Exception) { Log.w(TAG, "Remote open failed (attempt ${attempt + 1})", e); last = e; Thread.sleep(1000L * (attempt + 1)) }
                     }
                     throw last!!
                 }
+                Log.i(TAG, "Remote session ready: ${cam.model}")
                 camera = cam
                 run(cam)
             } catch (e: Exception) {
                 Log.w(TAG, "Remote failed", e)
-                if (_state.value !is RemoteState.Off) _state.value = RemoteState.Failed(e.message ?: "Verbinden mislukt")
+                if (_state.value !is RemoteState.Off) _state.value = RemoteState.Failed(e.message ?: tr(R.string.err_connect))
                 release()
             }
         }

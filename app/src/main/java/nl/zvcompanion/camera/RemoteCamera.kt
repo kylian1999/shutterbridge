@@ -1,5 +1,7 @@
 package nl.zvcompanion.camera
 
+import nl.zvcompanion.tr
+import nl.zvcompanion.R
 import android.util.Log
 import java.io.Closeable
 import java.io.IOException
@@ -31,14 +33,14 @@ class RemoteCamera private constructor(private val ptp: PtpIp) : Closeable {
     private val props = HashMap<Int, CameraProp>()
 
     private fun start() {
-        if (!ptp.operation(0x1001).ok) throw IOException("De camera reageert niet")
+        if (!ptp.operation(0x1001).ok) throw IOException(tr(R.string.err_not_responding))
         if (!ptp.operation(SDIO_OPEN_SESSION, 1, FUNCTION_REMOTE).ok) {
-            throw IOException("De camera staat niet op Smartphone Connect")
+            throw IOException(tr(R.string.err_not_smartphone_connect))
         }
         ptp.operation(SDIO_CONNECT, 1, 0, 0)
         ptp.operation(SDIO_CONNECT, 2, 0, 0)
         ptp.operation(SDIO_GET_EXT_DEVICE_INFO, 300)
-        if (!ptp.operation(SDIO_CONNECT, 3, 0, 0).ok) throw IOException("Handshake met de camera mislukt")
+        if (!ptp.operation(SDIO_CONNECT, 3, 0, 0).ok) throw IOException(tr(R.string.err_handshake))
         // The settings list fills a moment after the handshake.
         repeat(10) {
             refresh()
@@ -212,13 +214,13 @@ object SonyProps {
     }
 
     fun label(code: Int): String = when (code) {
-        F_NUMBER -> "Diafragma"
-        SHUTTER -> "Sluiter"
+        F_NUMBER -> tr(R.string.prop_aperture)
+        SHUTTER -> tr(R.string.prop_shutter)
         ISO -> "ISO"
-        EXPOSURE_BIAS -> "Belichting"
-        WHITE_BALANCE -> "Witbalans"
-        FOCUS_MODE -> "Scherpstellen"
-        EXPOSURE_MODE -> "Stand"
+        EXPOSURE_BIAS -> tr(R.string.prop_exposure)
+        WHITE_BALANCE -> tr(R.string.prop_wb)
+        FOCUS_MODE -> tr(R.string.prop_focus)
+        EXPOSURE_MODE -> tr(R.string.prop_mode)
         else -> "%04X".format(code)
     }
 
@@ -252,19 +254,19 @@ object SonyProps {
             }
         }
         WHITE_BALANCE -> when (value.toInt()) {
-            0x0002 -> "Auto"
-            0x0004 -> "Daglicht"
-            0x8011 -> "Schaduw"
-            0x8010 -> "Bewolkt"
-            0x0006 -> "Gloeilamp"
-            0x8001 -> "TL warm"
-            0x8002 -> "TL koel"
-            0x8003 -> "TL daglicht wit"
-            0x8004 -> "TL daglicht"
-            0x0007 -> "Flits"
-            0x8030 -> "Onderwater"
-            0x8012 -> "Kleurtemp."
-            0x8020, 0x8021, 0x8022, 0x8023 -> "Eigen ${value.toInt() - 0x801F}"
+            0x0002 -> tr(R.string.wb_auto)
+            0x0004 -> tr(R.string.wb_daylight)
+            0x8011 -> tr(R.string.wb_shade)
+            0x8010 -> tr(R.string.wb_cloudy)
+            0x0006 -> tr(R.string.wb_incandescent)
+            0x8001 -> tr(R.string.wb_fl_warm)
+            0x8002 -> tr(R.string.wb_fl_cool)
+            0x8003 -> tr(R.string.wb_fl_day_white)
+            0x8004 -> tr(R.string.wb_fl_daylight)
+            0x0007 -> tr(R.string.wb_flash)
+            0x8030 -> tr(R.string.wb_underwater)
+            0x8012 -> tr(R.string.wb_kelvin)
+            0x8020, 0x8021, 0x8022, 0x8023 -> tr(R.string.wb_custom, value.toInt() - 0x801F)
             else -> "%04X".format(value)
         }
         FOCUS_MODE -> when (value.toInt()) {
@@ -282,11 +284,11 @@ object SonyProps {
             0x0004 -> "S"
             0x8000 -> "AUTO"
             0x8001 -> "AUTO+"
-            0x8050 -> "Film P"
-            0x8051 -> "Film A"
-            0x8052 -> "Film S"
-            0x8053 -> "Film M"
-            0x8054 -> "Film AUTO"
+            0x8050 -> tr(R.string.mode_movie, "P")
+            0x8051 -> tr(R.string.mode_movie, "A")
+            0x8052 -> tr(R.string.mode_movie, "S")
+            0x8053 -> tr(R.string.mode_movie, "M")
+            0x8054 -> tr(R.string.mode_movie, "AUTO")
             0x8084 -> "S&Q P"
             0x8085 -> "S&Q A"
             0x8086 -> "S&Q S"
@@ -298,6 +300,7 @@ object SonyProps {
 
     private fun trim(v: Double): String {
         val s = String.format(java.util.Locale.ROOT, "%.1f", v)
-        return (if (s.endsWith(".0")) s.dropLast(2) else s).replace('.', ',')
+        val sep = java.text.DecimalFormatSymbols.getInstance().decimalSeparator
+        return (if (s.endsWith(".0")) s.dropLast(2) else s).replace('.', sep)
     }
 }

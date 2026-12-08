@@ -24,8 +24,8 @@ interface RandomAccess {
 object Mp4Location {
 
     fun write(file: RandomAccess, lat: Double, lon: Double, alt: Double?) {
-        val moov = findTopLevel(file, "moov") ?: throw IOException("Geen 'moov' gevonden in het videobestand")
-        if (moov.size > Int.MAX_VALUE) throw IOException("'moov' is te groot")
+        val moov = findTopLevel(file, "moov") ?: throw IOException("No 'moov' box in the video file")
+        if (moov.size > Int.MAX_VALUE) throw IOException("'moov' box too large")
         val original = file.read(moov.offset, moov.size.toInt())
         val rebuilt = rebuildMoov(original, moov.headerSize, xyzBox(lat, lon, alt))
 
@@ -62,8 +62,8 @@ object Mp4Location {
      * Changed in place: the boxes keep their size.
      */
     fun writeCreationTime(file: RandomAccess, epochMillis: Long) {
-        val moov = findTopLevel(file, "moov") ?: throw IOException("Geen 'moov' gevonden in het videobestand")
-        if (moov.size > Int.MAX_VALUE) throw IOException("'moov' is te groot")
+        val moov = findTopLevel(file, "moov") ?: throw IOException("No 'moov' box in the video file")
+        if (moov.size > Int.MAX_VALUE) throw IOException("'moov' box too large")
         val data = file.read(moov.offset, moov.size.toInt())
         val seconds = epochMillis / 1000 + SECONDS_1904_TO_1970
 

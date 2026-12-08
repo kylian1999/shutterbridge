@@ -74,20 +74,20 @@ class ZvWidget : GlanceAppWidget() {
         val tracking = s.tracking
         val link = CameraLink.state.value
         val linkText = when {
-            s.bleAddress.isBlank() -> "Niet gekoppeld"
-            !s.locationToCamera -> "Uit"
-            link is LinkState.Connected -> "Verbonden"
-            link is LinkState.Waiting -> "Wacht op camera"
-            link is LinkState.Connecting -> "Verbinden…"
-            link is LinkState.Problem -> "Probleem"
-            LocationService.running.value -> "Start…"
-            else -> "Uit"
+            s.bleAddress.isBlank() -> context.getString(R.string.w_not_paired)
+            !s.locationToCamera -> context.getString(R.string.w_off)
+            link is LinkState.Connected -> context.getString(R.string.w_connected)
+            link is LinkState.Waiting -> context.getString(R.string.w_waiting)
+            link is LinkState.Connecting -> context.getString(R.string.link_connecting)
+            link is LinkState.Problem -> context.getString(R.string.w_problem)
+            LocationService.running.value -> context.getString(R.string.w_starting)
+            else -> context.getString(R.string.w_off)
         }
         val linked = link is LinkState.Connected
         provideContent {
             GlanceTheme {
                 if (LocalSize.current.width < 200.dp) Small(status, linked)
-                else Wide(status, tracking, linkText, linked)
+                else Wide(context, status, tracking, linkText, linked)
             }
         }
     }
@@ -114,7 +114,7 @@ private fun Small(status: LastStatus, linked: Boolean) {
 }
 
 @Composable
-private fun Wide(status: LastStatus, tracking: Boolean, linkText: String, linked: Boolean) {
+private fun Wide(context: Context, status: LastStatus, tracking: Boolean, linkText: String, linked: Boolean) {
     Column(GlanceModifier.fillMaxSize().background(Bg).cornerRadius(24.dp).padding(14.dp)) {
         Row(GlanceModifier.fillMaxWidth().clickable(actionStartActivity<MainActivity>()), verticalAlignment = Alignment.CenterVertically) {
             Box(GlanceModifier.size(32.dp).background(OrangeDim).cornerRadius(16.dp), contentAlignment = Alignment.Center) {
@@ -123,16 +123,16 @@ private fun Wide(status: LastStatus, tracking: Boolean, linkText: String, linked
             Spacer(GlanceModifier.width(10.dp))
             Column(GlanceModifier.defaultWeight()) {
                 Text(status.model.ifBlank { "ZV Companion" }, style = TextStyle(color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Bold))
-                Text(seenText(status), style = TextStyle(color = TextMuted, fontSize = 11.sp), maxLines = 1)
+                Text(seenText(context, status), style = TextStyle(color = TextMuted, fontSize = 11.sp), maxLines = 1)
             }
         }
         Spacer(GlanceModifier.height(10.dp))
         Row(GlanceModifier.fillMaxWidth()) {
-            Metric(R.drawable.ic_w_battery, status.battery?.let { "$it%" } ?: "--", "Accu", GlanceModifier.defaultWeight())
+            Metric(R.drawable.ic_w_battery, status.battery?.let { "$it%" } ?: "--", context.getString(R.string.battery), GlanceModifier.defaultWeight())
             Spacer(GlanceModifier.width(8.dp))
-            Metric(R.drawable.ic_w_card, status.freeBytes?.let { gb(it) } ?: "--", "Vrij", GlanceModifier.defaultWeight())
+            Metric(R.drawable.ic_w_card, status.freeBytes?.let { gb(it) } ?: "--", context.getString(R.string.w_free), GlanceModifier.defaultWeight())
             Spacer(GlanceModifier.width(8.dp))
-            Metric(R.drawable.ic_w_bluetooth, linkText, "Locatie", GlanceModifier.defaultWeight(), if (linked) Green else Orange)
+            Metric(R.drawable.ic_w_bluetooth, linkText, context.getString(R.string.tab_location), GlanceModifier.defaultWeight(), if (linked) Green else Orange)
         }
         Spacer(GlanceModifier.height(10.dp))
         Row(
@@ -142,9 +142,9 @@ private fun Wide(status: LastStatus, tracking: Boolean, linkText: String, linked
         ) {
             Icon(R.drawable.ic_w_place, if (tracking) Orange else TextMuted, 18)
             Spacer(GlanceModifier.width(8.dp))
-            Text(if (tracking) "Route wordt bijgehouden" else "Route bijhouden staat uit",
+            Text(context.getString(if (tracking) R.string.w_route_on else R.string.w_route_off),
                 style = TextStyle(color = TextMain, fontSize = 13.sp), modifier = GlanceModifier.defaultWeight())
-            Text(if (tracking) "Stop" else "Start", style = TextStyle(color = Orange, fontSize = 13.sp, fontWeight = FontWeight.Bold))
+            Text(context.getString(if (tracking) R.string.w_stop else R.string.w_start), style = TextStyle(color = Orange, fontSize = 13.sp, fontWeight = FontWeight.Bold))
         }
     }
 }
@@ -166,13 +166,11 @@ private fun Icon(res: Int, tint: ColorProvider, size: Int) {
     Image(ImageProvider(res), null, GlanceModifier.size(size.dp), colorFilter = ColorFilter.tint(tint))
 }
 
-private fun gb(bytes: Long) = String.format(Locale.forLanguageTag("nl-NL"), "%.0f GB", bytes / (1L shl 30).toDouble())
+private fun gb(bytes: Long) = String.format(Locale.getDefault(), "%.0f GB", bytes / (1L shl 30).toDouble())
 
-private fun seenText(s: LastStatus): String {
-    if (s.time == 0L) return "Nog niet verbonden"
-    val today = SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(Date()) == SimpleDateFormat("yyyyMMdd", Locale.ROOT).format(Date(s.time))
-    val time = SimpleDateFormat(if (today) "HH:mm" else "d MMM HH:mm", Locale.forLanguageTag("nl-NL")).format(Date(s.time))
-    return "Laatst gezien $time" + if (s.via.isNotBlank()) " via ${s.via}" else ""
+private fun seenText(context: Context, s: LastStatus): String {
+    if (s.time == 0L) return context.getString(R.string.w_not_connected)
+    return nl.zvcompanion.ui.seenText(s.time) + if (s.via.isNotBlank()) context.getString(R.string.seen_via, nl.zvcompanion.ui.viaLabel(s.via)) else ""
 }
 
 /** Turns the route (and with it the camera location link) on or off. */

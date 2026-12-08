@@ -1,5 +1,8 @@
 package nl.zvcompanion.ui
 
+import nl.zvcompanion.trp
+import nl.zvcompanion.tr
+import nl.zvcompanion.R
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -76,22 +79,22 @@ fun CameraScreen(vm: AppViewModel) {
         CameraState.WaitingForPermission -> Centered {
             CircularProgressIndicator()
             Spacer(Modifier.height(16.dp))
-            Text("Geef toestemming voor de USB-verbinding")
-            TextButton(onClick = vm::findCamera) { Text("Opnieuw vragen") }
+            Text(tr(R.string.usb_permission))
+            TextButton(onClick = vm::findCamera) { Text(tr(R.string.usb_permission_again)) }
         }
         is CameraState.Reading -> Centered {
             CircularProgressIndicator()
             Spacer(Modifier.height(16.dp))
             Text(
                 when {
-                    s.count > 0 -> "Kaart lezen… ${s.count} items"
-                    s.viaWifi -> "Verbinden met de camera via wifi…"
-                    else -> "Verbinden met de camera…"
+                    s.count > 0 -> tr(R.string.reading_card, s.count)
+                    s.viaWifi -> tr(R.string.connecting_wifi)
+                    else -> tr(R.string.connecting)
                 }
             )
             if (s.viaWifi && s.count == 0) {
                 Spacer(Modifier.height(8.dp))
-                Text("Sta de verbinding toe als Android erom vraagt.", color = Muted, fontSize = 13.sp)
+                Text(tr(R.string.allow_connection), color = Muted, fontSize = 13.sp)
             }
         }
         is CameraState.Failed -> Centered {
@@ -100,10 +103,10 @@ fun CameraScreen(vm: AppViewModel) {
             Text(s.message, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 32.dp))
             Spacer(Modifier.height(16.dp))
             if (s.viaWifi) {
-                Button(onClick = vm::connectWifi) { Text("Opnieuw via wifi") }
-                TextButton(onClick = vm::disconnectWifi) { Text("Terug") }
+                Button(onClick = vm::connectWifi) { Text(tr(R.string.retry_wifi)) }
+                TextButton(onClick = vm::disconnectWifi) { Text(tr(R.string.back)) }
             } else {
-                Button(onClick = vm::reload) { Text("Opnieuw") }
+                Button(onClick = vm::reload) { Text(tr(R.string.retry)) }
             }
         }
         is CameraState.Ready -> Gallery(vm, s)
@@ -126,26 +129,24 @@ private fun ConnectHelp(vm: AppViewModel) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Camera", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        Text(tr(R.string.import_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     IconBadge(Icons.Outlined.Usb, Accent)
                     Spacer(Modifier.width(14.dp))
                     Column {
-                        Text("Sluit je camera aan via USB", style = MaterialTheme.typography.titleMedium)
-                        Text("Snel en betrouwbaar, ook voor grote 4K-video's", color = Muted, fontSize = 13.sp)
+                        Text(tr(R.string.usb_title), style = MaterialTheme.typography.titleMedium)
+                        Text(tr(R.string.usb_sub), color = Muted, fontSize = 13.sp)
                     }
                 }
-                Step(1, "Zet op de camera: MENU → Netwerk → USB-verbinding → MTP. " +
-                    "(Bij sommige firmware staat het onder Instellingen → USB.)")
-                Step(2, "Verbind de camera met een USB-C-kabel met je telefoon en zet de camera aan.")
-                Step(3, "Kies \"ZV Companion\" als Android vraagt welke app moet openen. " +
-                    "Vink \"Altijd\" aan, dan opent de app voortaan vanzelf.")
+                Step(1, tr(R.string.usb_step1))
+                Step(2, tr(R.string.usb_step2))
+                Step(3, tr(R.string.usb_step3))
                 OutlinedButton(onClick = onRetry, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Outlined.Refresh, null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Zoek camera")
+                    Text(tr(R.string.find_camera))
                 }
             }
         }
@@ -166,22 +167,21 @@ private fun WifiCard(vm: AppViewModel) {
                 IconBadge(Icons.Outlined.Wifi, Accent)
                 Spacer(Modifier.width(14.dp))
                 Column {
-                    Text("Of via wifi", style = MaterialTheme.typography.titleMedium)
-                    Text("Zonder kabel; langzamer dan USB", color = Muted, fontSize = 13.sp)
+                    Text(tr(R.string.wifi_title), style = MaterialTheme.typography.titleMedium)
+                    Text(tr(R.string.wifi_sub), color = Muted, fontSize = 13.sp)
                 }
             }
-            Step(1, "Druk op de camera op ▶ (afspelen) en dan op de verzendknop. " +
-                "Of: MENU → Netwerk → Naar smartphone verzenden.")
-            Step(2, "Kies een paar beelden en bevestig. De camera toont nu een netwerknaam en wachtwoord.")
+            Step(1, tr(R.string.wifi_step1))
+            Step(2, tr(R.string.wifi_step2))
             if (editing) {
-                Step(3, "Vul die hier één keer in; de app onthoudt ze.")
+                Step(3, tr(R.string.wifi_step3_enter))
                 OutlinedTextField(
                     value = ssid, onValueChange = { ssid = it }, singleLine = true,
-                    label = { Text("Netwerknaam (DIRECT-…:ZV-E10)") }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text(tr(R.string.wifi_ssid)) }, modifier = Modifier.fillMaxWidth(),
                 )
                 OutlinedTextField(
                     value = password, onValueChange = { password = it }, singleLine = true,
-                    label = { Text("Wachtwoord") }, modifier = Modifier.fillMaxWidth(),
+                    label = { Text(tr(R.string.wifi_password)) }, modifier = Modifier.fillMaxWidth(),
                 )
                 Button(
                     onClick = {
@@ -191,15 +191,15 @@ private fun WifiCard(vm: AppViewModel) {
                     },
                     enabled = ssid.isNotBlank() && password.length >= 8,
                     modifier = Modifier.fillMaxWidth(),
-                ) { Text("Opslaan en verbinden") }
+                ) { Text(tr(R.string.wifi_save_connect)) }
             } else {
-                Step(3, "Tik op Verbinden. Netwerk: ${s.wifiSsid}")
+                Step(3, tr(R.string.wifi_step3_connect, s.wifiSsid))
                 Button(onClick = vm::connectWifi, modifier = Modifier.fillMaxWidth()) {
                     Icon(Icons.Outlined.Wifi, null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Verbinden via wifi")
+                    Text(tr(R.string.wifi_connect))
                 }
-                TextButton(onClick = { editing = true }) { Text("Netwerk wijzigen") }
+                TextButton(onClick = { editing = true }) { Text(tr(R.string.wifi_change)) }
             }
         }
     }
@@ -245,14 +245,14 @@ private fun Gallery(vm: AppViewModel, ready: CameraState.Ready) {
                     Box(Modifier.size(8.dp).clip(CircleShape).background(Ok))
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        "Verbonden via ${if (ready.viaWifi) "wifi" else "USB"} · ${ready.files.size} bestanden",
+                        tr(R.string.connected_via, if (ready.viaWifi) tr(R.string.via_wifi) else "USB", ready.files.size),
                         color = Muted, fontSize = 13.sp,
                     )
                 }
                 statusLine(ready.status)?.let { Text(it, color = Muted, fontSize = 13.sp) }
             }
-            IconButton(onClick = vm::reload) { Icon(Icons.Outlined.Refresh, "Vernieuwen") }
-            if (ready.viaWifi) IconButton(onClick = vm::disconnectWifi) { Icon(Icons.Outlined.WifiOff, "Wifi verbreken") }
+            IconButton(onClick = vm::reload) { Icon(Icons.Outlined.Refresh, tr(R.string.refresh)) }
+            if (ready.viaWifi) IconButton(onClick = vm::disconnectWifi) { Icon(Icons.Outlined.WifiOff, tr(R.string.wifi_disconnect)) }
         }
 
         LazyRow(
@@ -268,7 +268,7 @@ private fun Gallery(vm: AppViewModel, ready: CameraState.Ready) {
             item {
                 TextButton(onClick = {
                     if (selection.isNotEmpty()) vm.clearSelection() else vm.selectAll(visible)
-                }) { Text(if (selection.isNotEmpty()) "Selectie wissen" else "Selecteer alles") }
+                }) { Text(tr(if (selection.isNotEmpty()) R.string.selection_clear else R.string.select_all)) }
             }
         }
 
@@ -277,7 +277,7 @@ private fun Gallery(vm: AppViewModel, ready: CameraState.Ready) {
                 Centered {
                     Icon(Icons.Outlined.CloudDone, null, tint = Muted, modifier = Modifier.size(48.dp))
                     Spacer(Modifier.height(8.dp))
-                    Text(if (filter == Filter.NEW) "Alles is al geïmporteerd" else "Niets om te tonen", color = Muted)
+                    Text(tr(if (filter == Filter.NEW) R.string.all_imported else R.string.nothing_to_show), color = Muted)
                 }
             } else {
                 LazyVerticalGrid(
@@ -351,13 +351,13 @@ private fun Tile(vm: AppViewModel, file: CameraFile, selected: Boolean, imported
         }
         if (imported) {
             Icon(
-                Icons.Outlined.CloudDone, "Al geïmporteerd", tint = Ok,
+                Icons.Outlined.CloudDone, tr(R.string.already_imported), tint = Ok,
                 modifier = Modifier.align(Alignment.TopStart).padding(5.dp).size(16.dp),
             )
         }
         if (selected) {
             Icon(
-                Icons.Filled.CheckCircle, "Geselecteerd", tint = Accent,
+                Icons.Filled.CheckCircle, tr(R.string.selected), tint = Accent,
                 modifier = Modifier.align(Alignment.TopEnd).padding(5.dp).size(22.dp)
                     .clip(CircleShape).background(Color.White),
             )
@@ -369,12 +369,12 @@ private fun Tile(vm: AppViewModel, file: CameraFile, selected: Boolean, imported
 private fun ActionBar(vm: AppViewModel, selected: List<CameraFile>, newFiles: List<CameraFile>, modifier: Modifier) {
     val (title, sub, action, onClick) = when {
         selected.isNotEmpty() -> Quad(
-            "${selected.size} geselecteerd", formatBytes(selected.sumOf { it.size }),
-            "Importeren", vm::importSelected,
+            tr(R.string.n_selected, selected.size), formatBytes(selected.sumOf { it.size }),
+            tr(R.string.action_import), vm::importSelected,
         )
         newFiles.isNotEmpty() -> Quad(
-            "${newFiles.size} nieuwe bestanden", formatBytes(newFiles.sumOf { it.size }),
-            "Alles nieuw importeren", vm::importNew,
+            trp(R.plurals.n_new_files, newFiles.size), formatBytes(newFiles.sumOf { it.size }),
+            tr(R.string.import_all_new), vm::importNew,
         )
         else -> return
     }
@@ -396,12 +396,12 @@ private fun ActionBar(vm: AppViewModel, selected: List<CameraFile>, newFiles: Li
 
 private data class Quad(val a: String, val b: String, val c: String, val d: () -> Unit)
 
-/** "Accu 78% · 41,2 GB vrij van 59,5 GB", or null when the camera told nothing. */
+/** "Battery 78% · 41.2 GB free of 59.5 GB", or null when the camera told nothing. */
 private fun statusLine(s: nl.zvcompanion.camera.CameraStatus): String? {
     val parts = buildList {
-        s.batteryPercent?.let { add("Accu $it%") }
+        s.batteryPercent?.let { add(tr(R.string.battery_value, it)) }
         if (s.freeBytes != null && s.capacityBytes != null && s.capacityBytes > 0)
-            add("${formatBytes(s.freeBytes)} vrij van ${formatBytes(s.capacityBytes)}")
+            add(tr(R.string.free_of, formatBytes(s.freeBytes), formatBytes(s.capacityBytes)))
     }
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }

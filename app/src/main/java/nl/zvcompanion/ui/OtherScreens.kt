@@ -1,5 +1,8 @@
 package nl.zvcompanion.ui
 
+import nl.zvcompanion.trp
+import nl.zvcompanion.tr
+import nl.zvcompanion.R
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -61,45 +64,44 @@ fun ImportDialog(vm: AppViewModel) {
         is ImportState.Running -> AlertDialog(
             onDismissRequest = {},
             properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
-            title = { Text("Importeren…") },
+            title = { Text(tr(R.string.import_running)) },
             text = {
                 val p = s.progress
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (p == null) {
                         LinearProgressIndicator(Modifier.fillMaxWidth())
                     } else {
-                        Text("${p.index + 1} van ${p.total} · ${p.fileName}")
+                        Text(tr(R.string.import_progress_file, p.index + 1, p.total, p.fileName))
                         LinearProgressIndicator(
                             progress = { (p.bytesDone.toFloat() / p.bytesTotal).coerceIn(0f, 1f) },
                             modifier = Modifier.fillMaxWidth(),
                         )
-                        val speed = if (p.bytesPerSecond > 0) " · ${formatBytes(p.bytesPerSecond.toLong())}/s" else ""
+                        val speed = if (p.bytesPerSecond > 0) tr(R.string.import_speed, formatBytes(p.bytesPerSecond.toLong())) else ""
                         val left = if (p.bytesPerSecond > 0)
-                            " · nog ${formatDuration(((p.bytesTotal - p.bytesDone) / p.bytesPerSecond).toLong())}" else ""
-                        Text("${formatBytes(p.bytesDone)} van ${formatBytes(p.bytesTotal)}$speed$left", color = Muted, fontSize = 13.sp)
+                            tr(R.string.import_left, formatDuration(((p.bytesTotal - p.bytesDone) / p.bytesPerSecond).toLong())) else ""
+                        Text(tr(R.string.import_bytes, formatBytes(p.bytesDone), formatBytes(p.bytesTotal), speed, left), color = Muted, fontSize = 13.sp)
                     }
-                    Text("Houd de camera aangesloten. Het scherm blijft aan tijdens het importeren.", color = Muted, fontSize = 12.sp)
+                    Text(tr(R.string.import_keep_connected), color = Muted, fontSize = 12.sp)
                 }
             },
             confirmButton = {},
-            dismissButton = { TextButton(onClick = vm::cancelImport) { Text("Stoppen") } },
+            dismissButton = { TextButton(onClick = vm::cancelImport) { Text(tr(R.string.action_stop)) } },
         )
         is ImportState.Done -> AlertDialog(
             onDismissRequest = vm::dismissImportResult,
-            title = { Text(if (s.result.cancelled) "Gestopt" else "Klaar") },
+            title = { Text(tr(if (s.result.cancelled) R.string.import_stopped else R.string.import_done)) },
             text = {
                 val r = s.result
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("${r.imported} ${if (r.imported == 1) "bestand" else "bestanden"} geïmporteerd")
+                    Text(trp(R.plurals.import_count, r.imported))
                     val settings by vm.settings.state.collectAsStateWithLifecycle()
-                    if (settings.geotag) Text("${r.withLocation} met locatie", color = Muted)
-                    Text("Te vinden in je galerij, map ${Importer.PHOTO_FOLDER.substringAfter('/')}. " +
-                        "RAW-bestanden staan in ${Importer.RAW_FOLDER}.", color = Muted, fontSize = 13.sp)
+                    if (settings.geotag) Text(tr(R.string.import_with_location, r.withLocation), color = Muted)
+                    Text(tr(R.string.import_where, Importer.PHOTO_FOLDER.substringAfter('/'), Importer.RAW_FOLDER), color = Muted, fontSize = 13.sp)
                     if (r.failed.isNotEmpty()) {
                         Spacer(Modifier.height(6.dp))
-                        Text("Niet gelukt (${r.failed.size}):", color = MaterialTheme.colorScheme.error)
+                        Text(tr(R.string.import_failed, r.failed.size), color = MaterialTheme.colorScheme.error)
                         r.failed.take(5).forEach { Text(it, fontSize = 12.sp, color = Muted) }
-                        if (r.failed.size > 5) Text("…en ${r.failed.size - 5} meer", fontSize = 12.sp, color = Muted)
+                        if (r.failed.size > 5) Text(tr(R.string.import_more, r.failed.size - 5), fontSize = 12.sp, color = Muted)
                     }
                 }
             },
@@ -145,7 +147,7 @@ fun LocationScreen(vm: AppViewModel) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Locatie", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        Text(tr(R.string.location_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
 
         Card(colors = CardDefaults.cardColors(
             containerColor = if (running) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
@@ -158,11 +160,11 @@ fun LocationScreen(vm: AppViewModel) {
                     )
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(if (running) "Route wordt bijgehouden" else "Route bijhouden staat uit",
+                        Text(tr(if (running) R.string.route_on else R.string.route_off),
                             style = MaterialTheme.typography.titleMedium)
                         Text(
-                            last?.let { "Laatste punt om ${formatTime(it.time)} · ±${it.accuracy.toInt()} m" }
-                                ?: if (running) "Wachten op GPS…" else "Zet aan voordat je gaat filmen",
+                            last?.let { tr(R.string.route_last_point, formatTime(it.time), it.accuracy.toInt()) }
+                                ?: tr(if (running) R.string.route_waiting_gps else R.string.route_hint),
                             color = Muted, fontSize = 13.sp,
                         )
                     }
@@ -173,29 +175,23 @@ fun LocationScreen(vm: AppViewModel) {
         CameraLinkCard(vm)
 
         if (denied) Text(
-            "Zonder toestemming voor locatie kan de app je route niet bijhouden. " +
-                "Je kunt dit aanzetten in de Android-instellingen van de app.",
+            tr(R.string.route_denied),
             color = MaterialTheme.colorScheme.error, fontSize = 13.sp,
         )
 
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Hoe werkt het?", style = MaterialTheme.typography.titleMedium)
+                Text(tr(R.string.how_title), style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "Terwijl je fotografeert of filmt, slaat je telefoon elke 30 seconden je positie op. " +
-                        "Bij het importeren zoekt de app per foto en video op waar je op dat moment was " +
-                        "en zet die locatie in het bestand.",
+                    tr(R.string.how_1),
                     color = Muted, fontSize = 14.sp,
                 )
                 Text(
-                    "Foto's (JPG) krijgen GPS in de EXIF, video's (MP4) dezelfde locatie-tag als telefoonvideo's, " +
-                        "en RAW-bestanden een .xmp-bestand ernaast voor Lightroom.",
+                    tr(R.string.how_2),
                     color = Muted, fontSize = 14.sp,
                 )
                 Text(
-                    "De tijdzone volgt je locatie op de route; zonder route geldt Nederlandse tijd. " +
-                        "De tijdzone-instelling van de camera maakt dus niet uit, alleen de klok moet kloppen. " +
-                        "Loopt die niet gelijk, corrigeer dat bij Instellingen.",
+                    tr(R.string.how_3),
                     color = Muted, fontSize = 14.sp,
                 )
             }
@@ -204,20 +200,20 @@ fun LocationScreen(vm: AppViewModel) {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
             Row(Modifier.padding(20.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Opgeslagen route", style = MaterialTheme.typography.titleMedium)
-                    Text("$points punten · de laatste 90 dagen", color = Muted, fontSize = 13.sp)
+                    Text(tr(R.string.route_saved), style = MaterialTheme.typography.titleMedium)
+                    Text(tr(R.string.route_points, points), color = Muted, fontSize = 13.sp)
                 }
-                OutlinedButton(onClick = { confirmClear = true }, enabled = points > 0) { Text("Wissen") }
+                OutlinedButton(onClick = { confirmClear = true }, enabled = points > 0) { Text(tr(R.string.action_clear)) }
             }
         }
     }
 
     if (confirmClear) AlertDialog(
         onDismissRequest = { confirmClear = false },
-        title = { Text("Route wissen?") },
-        text = { Text("Bestanden die je hierna importeert van eerdere momenten krijgen dan geen locatie meer.") },
-        confirmButton = { Button(onClick = { vm.clearTrack(); confirmClear = false }) { Text("Wissen") } },
-        dismissButton = { TextButton(onClick = { confirmClear = false }) { Text("Annuleren") } },
+        title = { Text(tr(R.string.route_clear_title)) },
+        text = { Text(tr(R.string.route_clear_text)) },
+        confirmButton = { Button(onClick = { vm.clearTrack(); confirmClear = false }) { Text(tr(R.string.action_clear)) } },
+        dismissButton = { TextButton(onClick = { confirmClear = false }) { Text(tr(R.string.action_cancel)) } },
     )
 }
 
@@ -232,34 +228,34 @@ fun SettingsScreen(vm: AppViewModel) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Instellingen", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        Text(tr(R.string.settings_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
 
-        Section("Importeren") {
-            SwitchRow("RAW-bestanden (ARW) tonen en importeren", "Komen in ${Importer.RAW_FOLDER}", s.importRaw) { v ->
+        Section(tr(R.string.settings_import)) {
+            SwitchRow(tr(R.string.settings_raw), tr(R.string.settings_raw_where, Importer.RAW_FOLDER), s.importRaw) { v ->
                 vm.settings.update { it.copy(importRaw = v) }
             }
             HorizontalDivider()
-            SwitchRow("Geïmporteerde bestanden verbergen", "Toon alleen wat nog niet op je telefoon staat", s.hideImported) { v ->
+            SwitchRow(tr(R.string.settings_hide_imported), tr(R.string.settings_hide_imported_sub), s.hideImported) { v ->
                 vm.settings.update { it.copy(hideImported = v) }
             }
             HorizontalDivider()
             Row(Modifier.padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text("Importgeschiedenis wissen")
-                    Text("Alles telt dan weer als nieuw", color = Muted, fontSize = 13.sp)
+                    Text(tr(R.string.settings_reset_history))
+                    Text(tr(R.string.settings_reset_history_sub), color = Muted, fontSize = 13.sp)
                 }
-                OutlinedButton(onClick = { confirmReset = true }) { Text("Wissen") }
+                OutlinedButton(onClick = { confirmReset = true }) { Text(tr(R.string.action_clear)) }
             }
         }
 
-        Section("Locatie toevoegen") {
-            SwitchRow("Locatie in bestanden zetten", "Op basis van je opgeslagen route", s.geotag) { v ->
+        Section(tr(R.string.settings_geotag_section)) {
+            SwitchRow(tr(R.string.settings_geotag), tr(R.string.settings_geotag_sub), s.geotag) { v ->
                 vm.settings.update { it.copy(geotag = v) }
             }
             HorizontalDivider()
             Column(Modifier.padding(vertical = 12.dp)) {
-                Text("Maximaal verschil met routepunt")
-                Text("Hoe ver een opname van het dichtstbijzijnde punt mag liggen", color = Muted, fontSize = 13.sp)
+                Text(tr(R.string.settings_max_gap))
+                Text(tr(R.string.settings_max_gap_sub), color = Muted, fontSize = 13.sp)
                 Spacer(Modifier.height(10.dp))
                 val options = listOf(5, 15, 30, 60)
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
@@ -268,51 +264,49 @@ fun SettingsScreen(vm: AppViewModel) {
                             selected = s.maxGapMinutes == m,
                             onClick = { vm.settings.update { it.copy(maxGapMinutes = m) } },
                             shape = SegmentedButtonDefaults.itemShape(i, options.size),
-                        ) { Text(if (m < 60) "$m min" else "1 uur") }
+                        ) { Text(if (m < 60) tr(R.string.minutes_short, m) else tr(R.string.one_hour)) }
                     }
                 }
             }
             HorizontalDivider()
             Column(Modifier.padding(vertical = 12.dp)) {
-                Text("Correctie cameraklok")
+                Text(tr(R.string.settings_clock))
                 Text(
-                    "Loopt de camera achter, tel er minuten bij op. Loopt hij voor, trek ze eraf. " +
-                        "De tijdzone hoef je niet te corrigeren: die volgt je locatie op de route, " +
-                        "en zonder route geldt Nederlandse tijd.",
+                    tr(R.string.settings_clock_sub),
                     color = Muted, fontSize = 13.sp,
                 )
                 Spacer(Modifier.height(10.dp))
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     listOf(-60, -1).forEach { d ->
                         OutlinedButton(onClick = { vm.settings.update { it.copy(clockOffsetMinutes = it.clockOffsetMinutes + d) } }) {
-                            Text(if (d == -60) "−1 u" else "−1")
+                            Text(if (d == -60) tr(R.string.hour_minus) else "−1")
                         }
                     }
                     Text(formatOffset(s.clockOffsetMinutes), modifier = Modifier.weight(1f),
                         style = MaterialTheme.typography.titleMedium, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     listOf(1, 60).forEach { d ->
                         OutlinedButton(onClick = { vm.settings.update { it.copy(clockOffsetMinutes = it.clockOffsetMinutes + d) } }) {
-                            Text(if (d == 60) "+1 u" else "+1")
+                            Text(if (d == 60) tr(R.string.hour_plus) else "+1")
                         }
                     }
                 }
                 if (s.clockOffsetMinutes != 0) TextButton(onClick = { vm.settings.update { it.copy(clockOffsetMinutes = 0) } }) {
-                    Text("Terug naar 0")
+                    Text(tr(R.string.settings_clock_reset))
                 }
             }
         }
 
-        Section("Over") {
-            Text("ZV Companion 0.2 · importeren via USB en wifi, bediening met livebeeld, locatie via Bluetooth", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
+        Section(tr(R.string.settings_about)) {
+            Text(tr(R.string.settings_about_text, "0.2"), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
         }
     }
 
     if (confirmReset) AlertDialog(
         onDismissRequest = { confirmReset = false },
-        title = { Text("Importgeschiedenis wissen?") },
-        text = { Text("Bestanden op je telefoon blijven staan. De app vergeet alleen wat al is overgezet.") },
-        confirmButton = { Button(onClick = { vm.imported.clear(); confirmReset = false }) { Text("Wissen") } },
-        dismissButton = { TextButton(onClick = { confirmReset = false }) { Text("Annuleren") } },
+        title = { Text(tr(R.string.settings_reset_title)) },
+        text = { Text(tr(R.string.settings_reset_text)) },
+        confirmButton = { Button(onClick = { vm.imported.clear(); confirmReset = false }) { Text(tr(R.string.action_clear)) } },
+        dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(tr(R.string.action_cancel)) } },
     )
 }
 

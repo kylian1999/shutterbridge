@@ -25,15 +25,16 @@ class SonyPropsTest {
     }
 
     @Test fun formatsLikeTheCamera() {
-        assertEquals("f/4,5", SonyProps.format(SonyProps.F_NUMBER, 450))
+        java.util.Locale.setDefault(java.util.Locale.US)
+        assertEquals("f/4.5", SonyProps.format(SonyProps.F_NUMBER, 450))
         assertEquals("f/11", SonyProps.format(SonyProps.F_NUMBER, 1100))
         assertEquals("1/6", SonyProps.format(SonyProps.SHUTTER, 0x00010006))
-        assertEquals("2,5\"", SonyProps.format(SonyProps.SHUTTER, 0x0019000A))
+        assertEquals("2.5\"", SonyProps.format(SonyProps.SHUTTER, 0x0019000A))
         assertEquals("30\"", SonyProps.format(SonyProps.SHUTTER, 0x001E0001))
         assertEquals("AUTO", SonyProps.format(SonyProps.ISO, 0xFFFFFF))
         assertEquals("800", SonyProps.format(SonyProps.ISO, 800))
         assertEquals("−1", SonyProps.format(SonyProps.EXPOSURE_BIAS, -1000L and 0xFFFF))
-        assertEquals("+0,3", SonyProps.format(SonyProps.EXPOSURE_BIAS, 300))
+        assertEquals("+0.3", SonyProps.format(SonyProps.EXPOSURE_BIAS, 300))
         assertEquals("±0", SonyProps.format(SonyProps.EXPOSURE_BIAS, 0))
         assertEquals("A", SonyProps.format(SonyProps.EXPOSURE_MODE, 3))
     }

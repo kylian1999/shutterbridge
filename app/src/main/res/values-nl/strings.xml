@@ -1,0 +1,275 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="action_cancel" formatted="false">Annuleren</string>
+    <string name="action_clear" formatted="false">Wissen</string>
+    <string name="action_connect" formatted="false">Verbinden</string>
+    <string name="action_import" formatted="false">Importeren</string>
+    <string name="action_stop" formatted="false">Stoppen</string>
+    <string name="all_imported" formatted="false">Alles is al geïmporteerd</string>
+    <string name="allow_connection" formatted="false">Sta de verbinding toe als Android erom vraagt.</string>
+    <string name="already_imported" formatted="false">Al geïmporteerd</string>
+    <string name="back" formatted="false">Terug</string>
+    <string name="battery" formatted="false">Accu</string>
+    <string name="battery_value">Accu %1$d%%</string>
+    <string name="camera_generic" formatted="false">camera</string>
+    <string name="card" formatted="false">Kaart</string>
+    <string name="connected_via">Verbonden via %1$s · %2$d bestanden</string>
+    <string name="connecting" formatted="false">Verbinden met de camera…</string>
+    <string name="connecting_wifi" formatted="false">Verbinden met de camera via wifi…</string>
+    <string name="disconnect" formatted="false">Verbreken</string>
+    <string name="dur_hours">%1$d u</string>
+    <string name="dur_hours_minutes">%1$d u %2$d min</string>
+    <string name="dur_minutes">%1$d min</string>
+    <string name="dur_seconds">%1$ds</string>
+    <string name="err_bad_packet" formatted="false">Ongeldig pakket van de camera</string>
+    <string name="err_bt_off" formatted="false">Bluetooth staat uit op je telefoon</string>
+    <string name="err_camera_refuses" formatted="false">De camera weigert de verbinding</string>
+    <string name="err_card_not_released" formatted="false">De camera geeft de kaart niet vrij</string>
+    <string name="err_card_not_released_send" formatted="false">De camera geeft de kaart niet vrij. Staat hij op het verzendscherm?</string>
+    <string name="err_connect" formatted="false">Verbinden mislukt</string>
+    <string name="err_connect_wifi" formatted="false">Verbinden via wifi mislukt</string>
+    <string name="err_connection_lost" formatted="false">Verbinding met de camera verbroken</string>
+    <string name="err_create_file" formatted="false">Kan geen bestand aanmaken op de telefoon</string>
+    <string name="err_create_xmp" formatted="false">Kan XMP-bestand niet aanmaken</string>
+    <string name="err_db">De camera noemt %1$d bestanden, maar kan ze niet beschrijven. Herstel op de camera de beelddatabase: Menu → Instellingen → Opnamemedia → Beeld-DB herstellen.</string>
+    <string name="err_handshake" formatted="false">Handshake met de camera mislukt</string>
+    <string name="err_mass_storage" formatted="false">De camera staat op Massaopslag. Zet hem op MTP: MENU → Netwerk → USB-verbinding → MTP (of Instellingen → USB-verbinding), en sluit de kabel opnieuw aan.</string>
+    <string name="err_need_wifi_name" formatted="false">Vul eerst bij Importeren → wifi de netwerknaam van de camera in.</string>
+    <string name="err_no_bt_permission" formatted="false">Geen toestemming voor Bluetooth</string>
+    <string name="err_no_event_channel" formatted="false">De camera opent geen eventverbinding</string>
+    <string name="err_no_location_service" formatted="false">De camera biedt geen locatiefunctie aan. Zet op de camera Locatie-info koppelen aan.</string>
+    <string name="err_no_session" formatted="false">Kan geen sessie openen</string>
+    <string name="err_not_responding" formatted="false">De camera reageert niet</string>
+    <string name="err_not_smartphone_connect" formatted="false">De camera staat niet op Smartphone Connect</string>
+    <string name="err_pair_disconnected" formatted="false">De camera verbrak de verbinding. Staat hij op het koppelscherm (MENU → Netwerk → Bluetooth → Koppelen)?</string>
+    <string name="err_pair_refused" formatted="false">Koppelen geweigerd. Bevestig op de camera als die erom vraagt.</string>
+    <string name="err_pair_timeout" formatted="false">Geen antwoord van de camera. Probeer het opnieuw.</string>
+    <string name="err_read_failed">Lezen van %1$s mislukt</string>
+    <string name="err_read_files">Bestanden lezen mislukt: %1$s</string>
+    <string name="err_scan_failed">Zoeken mislukt (code %1$d). Zet Bluetooth uit en weer aan.</string>
+    <string name="err_transfer_failed">Overzetten van %1$s mislukt</string>
+    <string name="err_turn_on_bt" formatted="false">Zet Bluetooth aan op je telefoon.</string>
+    <string name="err_unexpected_answer" formatted="false">Onverwacht antwoord van de camera</string>
+    <string name="err_unexpected_eof" formatted="false">Onverwacht einde van het bestand</string>
+    <string name="err_usb_denied" formatted="false">Geen toestemming voor de USB-verbinding. Tik op Opnieuw.</string>
+    <string name="err_usb_no_answer" formatted="false">De camera geeft geen antwoord. Koppel de USB-kabel los en sluit hem opnieuw aan.</string>
+    <string name="err_usb_open" formatted="false">De USB-verbinding kon niet worden geopend.</string>
+    <string name="err_wifi_unavailable" formatted="false">Geen verbinding met het wifi-netwerk van de camera. Staat de camera op het verzend- of Smartphone Connect-scherm, en klopt het wachtwoord?</string>
+    <string name="filter_all" formatted="false">Alles</string>
+    <string name="filter_new" formatted="false">Nieuw</string>
+    <string name="filter_photos" formatted="false">Foto\'s</string>
+    <string name="filter_videos" formatted="false">Video\'s</string>
+    <string name="find_camera" formatted="false">Zoek camera</string>
+    <string name="free">%1$s vrij</string>
+    <string name="free_of">%1$s vrij van %2$s</string>
+    <string name="greet_afternoon" formatted="false">Goedemiddag</string>
+    <string name="greet_evening" formatted="false">Goedenavond</string>
+    <string name="greet_morning" formatted="false">Goedemorgen</string>
+    <string name="greet_night" formatted="false">Goedenacht</string>
+    <string name="higher" formatted="false">Hoger</string>
+    <string name="home_connect_to_start" formatted="false">Sluit je camera aan om te beginnen</string>
+    <string name="home_connected_to">Verbonden met %1$s</string>
+    <string name="home_live" formatted="false">Live</string>
+    <string name="home_live_view" formatted="false">Livebeeld</string>
+    <string name="home_new">%1$d nieuw</string>
+    <string name="home_no_route_today" formatted="false">Vandaag nog geen route</string>
+    <string name="home_not_paired" formatted="false">Nog niet gekoppeld · tik om te koppelen</string>
+    <string name="home_now_live" formatted="false">Nu live via wifi</string>
+    <string name="home_now_via">Nu verbonden via %1$s</string>
+    <string name="home_places">%1$d plekken</string>
+    <string name="home_recent" formatted="false">Laatst geïmporteerd</string>
+    <string name="home_starts_with_route" formatted="false">Start met de route</string>
+    <string name="home_today_route">Vandaag %1$s · %2$d punten</string>
+    <string name="home_total">%1$d in totaal</string>
+    <string name="home_usb_or_wifi" formatted="false">USB of wifi</string>
+    <string name="home_wait_camera_on" formatted="false">Wacht tot de camera aangaat</string>
+    <string name="home_your_camera" formatted="false">Je camera</string>
+    <string name="hour_minus" formatted="false">−1 u</string>
+    <string name="hour_plus" formatted="false">+1 u</string>
+    <string name="how_1" formatted="false">Terwijl je fotografeert of filmt, slaat je telefoon elke 30 seconden je positie op. Bij het importeren zoekt de app per foto en video op waar je op dat moment was en zet die locatie in het bestand.</string>
+    <string name="how_2" formatted="false">Foto\'s (JPG) krijgen GPS in de EXIF, video\'s (MP4) dezelfde locatie-tag als telefoonvideo\'s, en RAW-bestanden een .xmp-bestand ernaast voor Lightroom.</string>
+    <string name="how_3" formatted="false">De tijdzone volgt je locatie op de route; zonder route geldt de tijdzone van je telefoon. De tijdzone-instelling van de camera maakt dus niet uit, alleen de klok moet kloppen. Loopt die niet gelijk, corrigeer dat bij Instellingen.</string>
+    <string name="how_title" formatted="false">Hoe werkt het?</string>
+    <string name="import_all_new" formatted="false">Alles nieuw importeren</string>
+    <string name="import_bytes">%1$s van %2$s%3$s%4$s</string>
+    <plurals name="import_count">
+        <item quantity="one">%d bestand geïmporteerd</item>
+        <item quantity="other">%d bestanden geïmporteerd</item>
+    </plurals>
+    <string name="import_done" formatted="false">Klaar</string>
+    <string name="import_failed">Niet gelukt (%1$d):</string>
+    <string name="import_keep_connected" formatted="false">Houd de camera aangesloten. Het scherm blijft aan tijdens het importeren.</string>
+    <string name="import_left">" · nog %1$s"</string>
+    <string name="import_more">…en %1$d meer</string>
+    <string name="import_progress_file">%1$d van %2$d · %3$s</string>
+    <string name="import_running" formatted="false">Importeren…</string>
+    <string name="import_speed">" · %1$s/s"</string>
+    <string name="import_stopped" formatted="false">Gestopt</string>
+    <string name="import_title" formatted="false">Importeren</string>
+    <string name="import_where">Te vinden in je galerij, map %1$s. RAW-bestanden staan in %2$s.</string>
+    <string name="import_with_location">%1$d met locatie</string>
+    <string name="link_background" formatted="false">Werkt op de achtergrond zolang de route wordt bijgehouden. Staat de camera uit, dan maakt je telefoon vanzelf weer verbinding zodra je hem aanzet.</string>
+    <string name="link_camera_setting_off" formatted="false">Verbonden, maar Locatie-info koppelen staat uit op de camera</string>
+    <string name="link_connecting" formatted="false">Verbinden…</string>
+    <string name="link_denied" formatted="false">Zonder toestemming voor Bluetooth en locatie kan de app de camera niet vinden.</string>
+    <string name="link_find" formatted="false">Camera zoeken</string>
+    <string name="link_forget" formatted="false">Camera ontkoppelen</string>
+    <string name="link_intro" formatted="false">Je telefoon stuurt dan steeds je positie en de tijd naar de camera. Die zet de locatie zelf in elke foto en video, ook in RAW, en houdt zijn klok en tijdzone gelijk.</string>
+    <string name="link_last_sent">Verbonden · laatste locatie om %1$s (%2$d×)</string>
+    <string name="link_off_until_route" formatted="false">Start zodra de route wordt bijgehouden</string>
+    <string name="link_paired">Gekoppeld met %1$s</string>
+    <string name="link_pairing">Koppelen met %1$s… Bevestig op de camera of telefoon als die erom vraagt.</string>
+    <string name="link_ready_to_pair" formatted="false">Klaar om te koppelen</string>
+    <string name="link_search_again" formatted="false">Opnieuw zoeken</string>
+    <string name="link_searching" formatted="false">Zoeken…</string>
+    <string name="link_send_to">Locatie en tijd sturen naar %1$s</string>
+    <string name="link_step1" formatted="false">Op de camera: MENU → Netwerk → Bluetooth-instellingen → Bluetooth-functie: Aan.</string>
+    <string name="link_step2" formatted="false">Zet in hetzelfde menu Locatie-info koppelen aan, en kies dan Koppelen.</string>
+    <string name="link_step3" formatted="false">Tik hieronder op Camera zoeken, kies je camera en bevestig op de camera.</string>
+    <string name="link_sub" formatted="false">Via Bluetooth, zoals Sony\'s eigen app</string>
+    <string name="link_tap_camera" formatted="false">Tik op je camera:</string>
+    <string name="link_title" formatted="false">Locatie naar de camera</string>
+    <string name="link_wait_gps" formatted="false">Verbonden · wacht op GPS</string>
+    <string name="link_waiting" formatted="false">Wacht op de camera (zet hem aan)</string>
+    <string name="live_view" formatted="false">Livebeeld</string>
+    <string name="loading" formatted="false">Laden…</string>
+    <string name="location_title" formatted="false">Locatie</string>
+    <string name="lower" formatted="false">Lager</string>
+    <string name="map_empty" formatted="false">Nog niets om te tonen. Zet bij Locatie de route aan; geïmporteerde foto\'s en video\'s met een locatie verschijnen hier op de kaart.</string>
+    <string name="map_points">%1$s · %2$d routepunten</string>
+    <plurals name="map_shots">
+        <item quantity="one">%d opname</item>
+        <item quantity="other">%d opnames</item>
+    </plurals>
+    <string name="map_title" formatted="false">Kaart</string>
+    <string name="minutes_short">%1$d min</string>
+    <string name="mode_movie">Film %1$s</string>
+    <plurals name="n_new_files">
+        <item quantity="one">%d nieuw bestand</item>
+        <item quantity="other">%d nieuwe bestanden</item>
+    </plurals>
+    <string name="n_selected">%1$d geselecteerd</string>
+    <string name="nothing_to_show" formatted="false">Niets om te tonen</string>
+    <string name="notif_channel" formatted="false">Locatie bijhouden</string>
+    <string name="notif_points">%1$d punten deze sessie · laatste om %2$s</string>
+    <string name="notif_to_camera" formatted="false">Locatie gaat naar je camera</string>
+    <string name="notif_tracking" formatted="false">Locatie wordt bijgehouden voor je camera</string>
+    <string name="notif_waiting" formatted="false">Wachten op de eerste locatie…</string>
+    <string name="of_capacity">van %1$s</string>
+    <string name="one_hour" formatted="false">1 uur</string>
+    <string name="prop_aperture" formatted="false">Diafragma</string>
+    <string name="prop_exposure" formatted="false">Belichting</string>
+    <string name="prop_focus" formatted="false">Scherpstellen</string>
+    <string name="prop_mode" formatted="false">Stand</string>
+    <string name="prop_shutter" formatted="false">Sluiter</string>
+    <string name="prop_wb" formatted="false">Witbalans</string>
+    <string name="reading_card">Kaart lezen… %1$d items</string>
+    <string name="refresh" formatted="false">Vernieuwen</string>
+    <string name="remote_camera_only" formatted="false">Kan nu alleen op de camera worden ingesteld (hangt af van de opnamestand).</string>
+    <string name="remote_connecting" formatted="false">Verbinden met de camera…</string>
+    <string name="remote_fps">" · %1$d bps"</string>
+    <string name="remote_intro_title" formatted="false">Camera bedienen via wifi</string>
+    <string name="remote_live" formatted="false">Live via wifi</string>
+    <string name="remote_mode_on_camera" formatted="false">De opnamestand verander je op de camera.</string>
+    <string name="remote_placeholder" formatted="false">Livebeeld verschijnt hier</string>
+    <string name="remote_step1" formatted="false">Op de camera: MENU → Netwerk → Smartphone Connect. De camera zet zijn wifi aan.</string>
+    <string name="remote_step2" formatted="false">Tik op Verbinden. De app gebruikt dezelfde netwerknaam en hetzelfde wachtwoord als bij importeren via wifi.</string>
+    <string name="remote_step3" formatted="false">Je ziet het livebeeld, stelt diafragma, sluitertijd, ISO en meer in, en maakt foto\'s of filmt.</string>
+    <string name="remote_title" formatted="false">Bediening</string>
+    <string name="retry" formatted="false">Opnieuw</string>
+    <string name="retry_wifi" formatted="false">Opnieuw via wifi</string>
+    <string name="route_clear_text" formatted="false">Bestanden die je hierna importeert van eerdere momenten krijgen dan geen locatie meer.</string>
+    <string name="route_clear_title" formatted="false">Route wissen?</string>
+    <string name="route_denied" formatted="false">Zonder toestemming voor locatie kan de app je route niet bijhouden. Je kunt dit aanzetten in de Android-instellingen van de app.</string>
+    <string name="route_hint" formatted="false">Zet aan voordat je gaat filmen</string>
+    <string name="route_last_point">Laatste punt om %1$s · ±%2$d m</string>
+    <string name="route_off" formatted="false">Route bijhouden staat uit</string>
+    <string name="route_off_short" formatted="false">Route staat uit</string>
+    <string name="route_on" formatted="false">Route wordt bijgehouden</string>
+    <string name="route_points">%1$d punten · de laatste 90 dagen</string>
+    <string name="route_saved" formatted="false">Opgeslagen route</string>
+    <string name="route_waiting_gps" formatted="false">Wachten op GPS…</string>
+    <string name="seen_date">Laatst gezien %1$s om %2$s</string>
+    <string name="seen_today">Laatst gezien vandaag om %1$s</string>
+    <string name="seen_via">" via %1$s"</string>
+    <string name="seen_yesterday">Laatst gezien gisteren om %1$s</string>
+    <string name="select_all" formatted="false">Selecteer alles</string>
+    <string name="selected" formatted="false">Geselecteerd</string>
+    <string name="selection_clear" formatted="false">Selectie wissen</string>
+    <string name="settings_about" formatted="false">Over</string>
+    <string name="settings_about_text">ZV Companion %1$s · importeren via USB en wifi, bediening met livebeeld, locatie via Bluetooth</string>
+    <string name="settings_clock" formatted="false">Correctie cameraklok</string>
+    <string name="settings_clock_reset" formatted="false">Terug naar 0</string>
+    <string name="settings_clock_sub" formatted="false">Loopt de camera achter, tel er minuten bij op. Loopt hij voor, trek ze eraf. De tijdzone hoef je niet te corrigeren: die volgt je locatie op de route, en zonder route geldt de tijdzone van je telefoon.</string>
+    <string name="settings_geotag" formatted="false">Locatie in bestanden zetten</string>
+    <string name="settings_geotag_section" formatted="false">Locatie toevoegen</string>
+    <string name="settings_geotag_sub" formatted="false">Op basis van je opgeslagen route</string>
+    <string name="settings_hide_imported" formatted="false">Geïmporteerde bestanden verbergen</string>
+    <string name="settings_hide_imported_sub" formatted="false">Toon alleen wat nog niet op je telefoon staat</string>
+    <string name="settings_import" formatted="false">Importeren</string>
+    <string name="settings_max_gap" formatted="false">Maximaal verschil met routepunt</string>
+    <string name="settings_max_gap_sub" formatted="false">Hoe ver een opname van het dichtstbijzijnde punt mag liggen</string>
+    <string name="settings_raw" formatted="false">RAW-bestanden (ARW) tonen en importeren</string>
+    <string name="settings_raw_where">Komen in %1$s</string>
+    <string name="settings_reset_history" formatted="false">Importgeschiedenis wissen</string>
+    <string name="settings_reset_history_sub" formatted="false">Alles telt dan weer als nieuw</string>
+    <string name="settings_reset_text" formatted="false">Bestanden op je telefoon blijven staan. De app vergeet alleen wat al is overgezet.</string>
+    <string name="settings_reset_title" formatted="false">Importgeschiedenis wissen?</string>
+    <string name="settings_title" formatted="false">Instellingen</string>
+    <string name="shots_left">%1$d foto\'s over</string>
+    <string name="sony_camera" formatted="false">Sony-camera</string>
+    <string name="state_off" formatted="false">Staat uit</string>
+    <string name="tab_home" formatted="false">Overzicht</string>
+    <string name="tab_import" formatted="false">Importeren</string>
+    <string name="tab_location" formatted="false">Locatie</string>
+    <string name="tab_map" formatted="false">Kaart</string>
+    <string name="tab_remote" formatted="false">Bediening</string>
+    <string name="today" formatted="false">Vandaag</string>
+    <string name="usb_permission" formatted="false">Geef toestemming voor de USB-verbinding</string>
+    <string name="usb_permission_again" formatted="false">Opnieuw vragen</string>
+    <string name="usb_step1" formatted="false">Zet op de camera: MENU → Netwerk → USB-verbinding → MTP. (Bij sommige firmware staat het onder Instellingen → USB.)</string>
+    <string name="usb_step2" formatted="false">Verbind de camera met een USB-C-kabel met je telefoon en zet de camera aan.</string>
+    <string name="usb_step3" formatted="false">Kies \"ZV Companion\" als Android vraagt welke app moet openen. Vink \"Altijd\" aan, dan opent de app voortaan vanzelf.</string>
+    <string name="usb_sub" formatted="false">Snel en betrouwbaar, ook voor grote 4K-video\'s</string>
+    <string name="usb_title" formatted="false">Sluit je camera aan via USB</string>
+    <string name="via_wifi" formatted="false">wifi</string>
+    <string name="w_connected" formatted="false">Verbonden</string>
+    <string name="w_free" formatted="false">Vrij</string>
+    <string name="w_not_connected" formatted="false">Nog niet verbonden</string>
+    <string name="w_not_paired" formatted="false">Niet gekoppeld</string>
+    <string name="w_off" formatted="false">Uit</string>
+    <string name="w_problem" formatted="false">Probleem</string>
+    <string name="w_route_off" formatted="false">Route staat uit</string>
+    <string name="w_route_on" formatted="false">Route wordt bijgehouden</string>
+    <string name="w_start" formatted="false">Start</string>
+    <string name="w_starting" formatted="false">Start…</string>
+    <string name="w_stop" formatted="false">Stop</string>
+    <string name="w_waiting" formatted="false">Wacht op camera</string>
+    <string name="wb_auto" formatted="false">Auto</string>
+    <string name="wb_cloudy" formatted="false">Bewolkt</string>
+    <string name="wb_custom">Eigen %1$d</string>
+    <string name="wb_daylight" formatted="false">Daglicht</string>
+    <string name="wb_fl_cool" formatted="false">TL koel</string>
+    <string name="wb_fl_day_white" formatted="false">TL daglicht wit</string>
+    <string name="wb_fl_daylight" formatted="false">TL daglicht</string>
+    <string name="wb_fl_warm" formatted="false">TL warm</string>
+    <string name="wb_flash" formatted="false">Flits</string>
+    <string name="wb_incandescent" formatted="false">Gloeilamp</string>
+    <string name="wb_kelvin" formatted="false">Kleurtemp.</string>
+    <string name="wb_shade" formatted="false">Schaduw</string>
+    <string name="wb_underwater" formatted="false">Onderwater</string>
+    <string name="widget_description" formatted="false">Camera-accu, kaartruimte, locatie naar de camera en route aan/uit</string>
+    <string name="wifi_change" formatted="false">Netwerk wijzigen</string>
+    <string name="wifi_connect" formatted="false">Verbinden via wifi</string>
+    <string name="wifi_disconnect" formatted="false">Wifi verbreken</string>
+    <string name="wifi_password" formatted="false">Wachtwoord</string>
+    <string name="wifi_save_connect" formatted="false">Opslaan en verbinden</string>
+    <string name="wifi_ssid" formatted="false">Netwerknaam (DIRECT-…:ZV-E10)</string>
+    <string name="wifi_step1" formatted="false">Druk op de camera op ▶ (afspelen) en dan op de verzendknop. Of: MENU → Netwerk → Naar smartphone verzenden.</string>
+    <string name="wifi_step2" formatted="false">Kies een paar beelden en bevestig. De camera toont nu een netwerknaam en wachtwoord.</string>
+    <string name="wifi_step3_connect">Tik op Verbinden. Netwerk: %1$s</string>
+    <string name="wifi_step3_enter" formatted="false">Vul die hier één keer in; de app onthoudt ze.</string>
+    <string name="wifi_sub" formatted="false">Zonder kabel; langzamer dan USB</string>
+    <string name="wifi_title" formatted="false">Of via wifi</string>
+    <string name="yesterday" formatted="false">Gisteren</string>
+</resources>

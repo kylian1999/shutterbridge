@@ -1,5 +1,7 @@
 package nl.zvcompanion.camera
 
+import nl.zvcompanion.tr
+import nl.zvcompanion.R
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
@@ -48,8 +50,7 @@ class WifiLink(context: Context) {
                     if (resumed) return
                     resumed = true
                     cont.resumeWithException(
-                        IOException("Geen verbinding met het wifi-netwerk van de camera. " +
-                            "Staat de camera op het verzendscherm, en klopt het wachtwoord?")
+                        IOException(tr(R.string.err_wifi_unavailable))
                     )
                 }
 

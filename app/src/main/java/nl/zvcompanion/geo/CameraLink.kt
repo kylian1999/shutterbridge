@@ -1,5 +1,7 @@
 package nl.zvcompanion.geo
 
+import nl.zvcompanion.tr
+import nl.zvcompanion.R
 import android.Manifest
 import android.annotation.SuppressLint
 import android.bluetooth.BluetoothAdapter
@@ -53,8 +55,8 @@ class CameraLink(private val context: Context, address: String) : GattSession.Li
     private var latest: Fix? = null
 
     fun start() {
-        if (!hasPermission(context)) { set(LinkState.Problem("Geen toestemming voor Bluetooth")); return }
-        if (!adapter.isEnabled) { set(LinkState.Problem("Bluetooth staat uit op je telefoon")); return }
+        if (!hasPermission(context)) { set(LinkState.Problem(tr(R.string.err_no_bt_permission))); return }
+        if (!adapter.isEnabled) { set(LinkState.Problem(tr(R.string.err_bt_off))); return }
         set(LinkState.Waiting)
         session = GattSession(context, device, autoConnect = true, listener = this).also { it.connect() }
         main.postDelayed(tick, SEND_INTERVAL_MS)
@@ -117,7 +119,7 @@ class CameraLink(private val context: Context, address: String) : GattSession.Li
     override fun onReady(session: GattSession) {
         if (!session.hasService(SonyBle.LOCATION_SERVICE)) {
             set(LinkState.Problem(
-                "De camera biedt geen locatiefunctie aan. Zet op de camera Locatie-info koppelen aan."
+                tr(R.string.err_no_location_service)
             ))
             return
         }
@@ -211,7 +213,7 @@ class CameraPairing(private val context: Context) {
     private val scanCallback = object : ScanCallback() {
         override fun onScanResult(callbackType: Int, result: ScanResult) {
             val data = result.scanRecord?.getManufacturerSpecificData(SonyBle.SONY_COMPANY_ID) ?: return
-            val name = result.scanRecord?.deviceName ?: result.device.name ?: "Sony-camera"
+            val name = result.scanRecord?.deviceName ?: result.device.name ?: tr(R.string.sony_camera)
             val advert = SonyBle.parseAdvert(data)
             // Sony headphones and speakers advertise too; keep cameras only.
             if (advert == null && !SonyBle.looksLikeCamera(name)) return
@@ -220,13 +222,13 @@ class CameraPairing(private val context: Context) {
         }
 
         override fun onScanFailed(errorCode: Int) {
-            _state.value = State.Failed("Zoeken mislukt (code $errorCode). Zet Bluetooth uit en weer aan.")
+            _state.value = State.Failed(tr(R.string.err_scan_failed, errorCode))
         }
     }
 
     fun search() {
         val a = adapter
-        if (a == null || !a.isEnabled) { _state.value = State.Failed("Zet Bluetooth aan op je telefoon."); return }
+        if (a == null || !a.isEnabled) { _state.value = State.Failed(tr(R.string.err_turn_on_bt)); return }
         stopScan()
         found.clear()
         _state.value = State.Searching(emptyList())
@@ -260,11 +262,11 @@ class CameraPairing(private val context: Context) {
                 if (_state.value is State.Pairing) {
                     // The camera drops the link while it bonds; that is fine if bonding worked.
                     if (device.bondState == BluetoothDevice.BOND_BONDED) succeed(camera)
-                    else fail("De camera verbrak de verbinding. Staat hij op het koppelscherm (MENU → Netwerk → Bluetooth → Koppelen)?")
+                    else fail(tr(R.string.err_pair_disconnected))
                 }
             }
         }).also { it.connect() }
-        main.postDelayed({ if (_state.value is State.Pairing) fail("Geen antwoord van de camera. Probeer het opnieuw.") }, 60_000)
+        main.postDelayed({ if (_state.value is State.Pairing) fail(tr(R.string.err_pair_timeout)) }, 60_000)
     }
 
     private fun watchBond(device: BluetoothDevice, session: GattSession, camera: FoundCamera) {
@@ -274,7 +276,7 @@ class CameraPairing(private val context: Context) {
                 if (d?.address != device.address) return
                 when (intent.getIntExtra(BluetoothDevice.EXTRA_BOND_STATE, -1)) {
                     BluetoothDevice.BOND_BONDED -> succeed(camera)
-                    BluetoothDevice.BOND_NONE -> fail("Koppelen geweigerd. Bevestig op de camera als die erom vraagt.")
+                    BluetoothDevice.BOND_NONE -> fail(tr(R.string.err_pair_refused))
                 }
             }
         }

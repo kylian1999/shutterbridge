@@ -74,11 +74,11 @@ class MainActivity : ComponentActivity() {
                     bottomBar = {
                         NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                             listOf(
-                                Triple("Overzicht", Icons.Outlined.Home, TAB_HOME),
-                                Triple("Importeren", Icons.Outlined.PhotoCamera, TAB_IMPORT),
-                                Triple("Bediening", Icons.Outlined.SettingsRemote, TAB_REMOTE),
-                                Triple("Kaart", Icons.Outlined.Map, TAB_MAP),
-                                Triple("Locatie", Icons.Outlined.LocationOn, TAB_LOCATION),
+                                Triple(tr(R.string.tab_home), Icons.Outlined.Home, TAB_HOME),
+                                Triple(tr(R.string.tab_import), Icons.Outlined.PhotoCamera, TAB_IMPORT),
+                                Triple(tr(R.string.tab_remote), Icons.Outlined.SettingsRemote, TAB_REMOTE),
+                                Triple(tr(R.string.tab_map), Icons.Outlined.Map, TAB_MAP),
+                                Triple(tr(R.string.tab_location), Icons.Outlined.LocationOn, TAB_LOCATION),
                             ).forEach { (label, icon, i) ->
                                 NavigationBarItem(
                                     selected = tab == i, onClick = { tab = i },

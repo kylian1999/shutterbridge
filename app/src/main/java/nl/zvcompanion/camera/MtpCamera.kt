@@ -1,5 +1,7 @@
 package nl.zvcompanion.camera
 
+import nl.zvcompanion.tr
+import nl.zvcompanion.R
 import android.hardware.usb.UsbConstants
 import android.hardware.usb.UsbDevice
 import android.hardware.usb.UsbDeviceConnection
@@ -123,8 +125,7 @@ class MtpCamera private constructor(
         // objects, but the camera cannot describe any of them.
         if (files.isEmpty() && unreadable > 0) {
             throw IOException(
-                "De camera noemt $unreadable bestanden, maar kan ze niet beschrijven. Herstel op de " +
-                    "camera de beelddatabase: Menu → Instellingen → Opnamemedia → Beeld-DB herstellen."
+                tr(R.string.err_db, unreadable)
             )
         }
         return files
@@ -161,7 +162,7 @@ class MtpCamera private constructor(
                     if (cancelled.get()) throw CancellationException()
                     val want = min(CHUNK.toLong(), file.size - offset)
                     val read = mtp.getPartialObject(file.handle, offset, want, buffer)
-                    if (read <= 0) throw IOException("Lezen van ${file.name} mislukt")
+                    if (read <= 0) throw IOException(tr(R.string.err_read_failed, file.name))
                     out.write(buffer, 0, read.toInt())
                     offset += read
                     onProgress(offset)
@@ -190,7 +191,7 @@ class MtpCamera private constructor(
             done.set(true)
             watcher.join(500)
         }
-        if (!ok) throw IOException("Overzetten van ${file.name} mislukt")
+        if (!ok) throw IOException(tr(R.string.err_transfer_failed, file.name))
         onProgress(file.size)
     }
 
@@ -233,8 +234,7 @@ class MtpCamera private constructor(
                 device.getInterface(it).interfaceClass == UsbConstants.USB_CLASS_STILL_IMAGE
             }
             if (!hasPtp) throw IOException(
-                "De camera staat op Massaopslag. Zet hem op MTP: MENU → Netwerk → USB-verbinding → MTP " +
-                    "(of Instellingen → USB-verbinding), en sluit de kabel opnieuw aan."
+                tr(R.string.err_mass_storage)
             )
             // After an app kill or a refused request the camera's pipes can be stuck; MtpDevice
             // then "opens" but answers nothing. Clean up and try again, each time on a fresh
@@ -242,7 +242,7 @@ class MtpCamera private constructor(
             var battery: Int? = null
             for (attempt in 1..OPEN_ATTEMPTS) {
                 val connection = usb.openDevice(device)
-                    ?: throw IOException("De USB-verbinding kon niet worden geopend.")
+                    ?: throw IOException(tr(R.string.err_usb_open))
                 recoverPipes(connection, device)
                 if (attempt == 1 && battery == null) {
                     // Right after a reset the camera can refuse the first transfer; try twice.
@@ -266,7 +266,7 @@ class MtpCamera private constructor(
                 Thread.sleep(300L * attempt)
             }
             throw IOException(
-                "De camera geeft geen antwoord. Koppel de USB-kabel los en sluit hem opnieuw aan."
+                tr(R.string.err_usb_no_answer)
             )
         }
 

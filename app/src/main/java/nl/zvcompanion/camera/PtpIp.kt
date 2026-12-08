@@ -1,5 +1,7 @@
 package nl.zvcompanion.camera
 
+import nl.zvcompanion.tr
+import nl.zvcompanion.R
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.DataInputStream
@@ -81,7 +83,7 @@ class PtpIp private constructor(
                     remaining -= 4
                     while (remaining > 0) {
                         val n = input.read(buffer, 0, minOf(buffer.size, remaining))
-                        if (n < 0) throw IOException("Verbinding met de camera verbroken")
+                        if (n < 0) throw IOException(tr(R.string.err_connection_lost))
                         target.write(buffer, 0, n)
                         remaining -= n
                     }
@@ -164,8 +166,8 @@ class PtpIp private constructor(
                 command.getOutputStream().write(packet(INIT_COMMAND_REQUEST, init.array()))
                 val cmdIn = DataInputStream(command.getInputStream())
                 val (type, payload) = readPacket(cmdIn)
-                if (type == INIT_FAIL) throw IOException("De camera weigert de verbinding")
-                if (type != INIT_COMMAND_ACK || payload.size < 4) throw IOException("Onverwacht antwoord van de camera")
+                if (type == INIT_FAIL) throw IOException(tr(R.string.err_camera_refuses))
+                if (type != INIT_COMMAND_ACK || payload.size < 4) throw IOException(tr(R.string.err_unexpected_answer))
                 val connection = ByteBuffer.wrap(payload).order(ByteOrder.LITTLE_ENDIAN).int
                 val cameraName = runCatching {
                     String(payload, 20, payload.size - 24, Charsets.UTF_16LE).trimEnd('\u0000')
@@ -178,7 +180,7 @@ class PtpIp private constructor(
                 val (eventType, _) = readPacket(DataInputStream(event.getInputStream()))
                 if (eventType != INIT_EVENT_ACK) {
                     event.close()
-                    throw IOException("De camera opent geen eventverbinding")
+                    throw IOException(tr(R.string.err_no_event_channel))
                 }
                 event.soTimeout = 0
                 return PtpIp(command, event).also { it.cameraName = cameraName }
@@ -203,7 +205,7 @@ class PtpIp private constructor(
         private fun readPacket(input: DataInputStream): Pair<Int, ByteArray> {
             val length = readIntLE(input)
             val type = readIntLE(input)
-            if (length < 8 || length > 64 * 1024 * 1024) throw IOException("Ongeldig pakket van de camera")
+            if (length < 8 || length > 64 * 1024 * 1024) throw IOException(tr(R.string.err_bad_packet))
             return type to ByteArray(length - 8).also { input.readFully(it) }
         }
 

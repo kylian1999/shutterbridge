@@ -13,7 +13,7 @@ import java.time.ZoneOffset
  * the route (each fix stores the phone's zone), and in Dutch time when there is no route.
  */
 object CaptureTime {
-    val DEFAULT_ZONE: ZoneId = ZoneId.of("Europe/Amsterdam")
+    val DEFAULT_ZONE: ZoneId = ZoneId.systemDefault()
 
     data class Resolved(val epochMillis: Long, val zone: ZoneId) {
         val offset: ZoneOffset get() = zone.rules.getOffset(java.time.Instant.ofEpochMilli(epochMillis))

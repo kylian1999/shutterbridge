@@ -1,5 +1,8 @@
 package nl.zvcompanion.ui
 
+import nl.zvcompanion.trp
+import nl.zvcompanion.tr
+import nl.zvcompanion.R
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -67,15 +70,14 @@ fun MapScreen(vm: AppViewModel) {
     LaunchedEffect(Unit) { vm.loadMap() }
 
     Column(Modifier.fillMaxSize()) {
-        Text("Kaart", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold,
+        Text(tr(R.string.map_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 8.dp))
         val d = data
         if (d == null || d.days.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                 Text(
-                    if (d == null) "Laden…" else
-                        "Nog niets om te tonen. Zet bij Locatie de route aan; geïmporteerde foto's en video's " +
-                            "met een locatie verschijnen hier op de kaart.",
+                    if (d == null) tr(R.string.loading) else
+                        tr(R.string.map_empty),
                     color = Muted,
                 )
             }
@@ -93,7 +95,7 @@ fun MapScreen(vm: AppViewModel) {
         val fixes = remember(d, selected) { d.fixes.filter { dayKey(it.time) == selected } }
         val media = remember(d, selected) { d.media.filter { dayKey(it.time) == selected } }
         Text(
-            "${media.size} ${if (media.size == 1) "opname" else "opnames"} · ${fixes.size} routepunten",
+            tr(R.string.map_points, trp(R.plurals.map_shots, media.size), fixes.size),
             color = Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 20.dp, top = 4.dp, bottom = 8.dp),
         )
         OsmMap(fixes, media, Modifier.fillMaxSize().clipToBounds()) { m -> open(context, m) }

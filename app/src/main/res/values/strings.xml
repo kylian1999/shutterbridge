@@ -1,4 +1,276 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">ZV Companion</string>
-    <string name="widget_description">Camera-accu, kaartruimte, locatie naar de camera en route aan/uit</string>
+    <string name="app_name" translatable="false">ZV Companion</string>
+    <string name="action_cancel" formatted="false">Cancel</string>
+    <string name="action_clear" formatted="false">Clear</string>
+    <string name="action_connect" formatted="false">Connect</string>
+    <string name="action_import" formatted="false">Import</string>
+    <string name="action_stop" formatted="false">Stop</string>
+    <string name="all_imported" formatted="false">Everything has been imported</string>
+    <string name="allow_connection" formatted="false">Allow the connection if Android asks.</string>
+    <string name="already_imported" formatted="false">Already imported</string>
+    <string name="back" formatted="false">Back</string>
+    <string name="battery" formatted="false">Battery</string>
+    <string name="battery_value">Battery %1$d%%</string>
+    <string name="camera_generic" formatted="false">camera</string>
+    <string name="card" formatted="false">Card</string>
+    <string name="connected_via">Connected via %1$s · %2$d files</string>
+    <string name="connecting" formatted="false">Connecting to the camera…</string>
+    <string name="connecting_wifi" formatted="false">Connecting to the camera over Wi-Fi…</string>
+    <string name="disconnect" formatted="false">Disconnect</string>
+    <string name="dur_hours">%1$d h</string>
+    <string name="dur_hours_minutes">%1$d h %2$d min</string>
+    <string name="dur_minutes">%1$d min</string>
+    <string name="dur_seconds">%1$ds</string>
+    <string name="err_bad_packet" formatted="false">Invalid packet from the camera</string>
+    <string name="err_bt_off" formatted="false">Bluetooth is off on your phone</string>
+    <string name="err_camera_refuses" formatted="false">The camera refuses the connection</string>
+    <string name="err_card_not_released" formatted="false">The camera doesn\'t release the card</string>
+    <string name="err_card_not_released_send" formatted="false">The camera doesn\'t release the card. Is it on the send screen?</string>
+    <string name="err_connect" formatted="false">Could not connect</string>
+    <string name="err_connect_wifi" formatted="false">Could not connect over Wi-Fi</string>
+    <string name="err_connection_lost" formatted="false">Connection to the camera lost</string>
+    <string name="err_create_file" formatted="false">Can\'t create a file on the phone</string>
+    <string name="err_create_xmp" formatted="false">Can\'t create the XMP file</string>
+    <string name="err_db">The camera lists %1$d files but can\'t describe them. Repair the image database on the camera: Menu → Setup → Recording Media → Recover Image DB.</string>
+    <string name="err_handshake" formatted="false">Handshake with the camera failed</string>
+    <string name="err_mass_storage" formatted="false">The camera is set to Mass Storage. Set it to MTP: MENU → Network → USB Connection → MTP (or Setup → USB Connection), and plug the cable in again.</string>
+    <string name="err_need_wifi_name" formatted="false">First enter the camera\'s network name under Import → Wi-Fi.</string>
+    <string name="err_no_bt_permission" formatted="false">No permission for Bluetooth</string>
+    <string name="err_no_event_channel" formatted="false">The camera opens no event connection</string>
+    <string name="err_no_location_service" formatted="false">The camera offers no location function. Turn on Location Information Link on the camera.</string>
+    <string name="err_no_session" formatted="false">Can\'t open a session</string>
+    <string name="err_not_responding" formatted="false">The camera is not responding</string>
+    <string name="err_not_smartphone_connect" formatted="false">The camera is not in Smartphone Connect</string>
+    <string name="err_pair_disconnected" formatted="false">The camera dropped the connection. Is it on the pairing screen (MENU → Network → Bluetooth → Pairing)?</string>
+    <string name="err_pair_refused" formatted="false">Pairing refused. Confirm on the camera when it asks.</string>
+    <string name="err_pair_timeout" formatted="false">No answer from the camera. Please try again.</string>
+    <string name="err_read_failed">Reading %1$s failed</string>
+    <string name="err_read_files">Could not read the files: %1$s</string>
+    <string name="err_scan_failed">Search failed (code %1$d). Turn Bluetooth off and on again.</string>
+    <string name="err_transfer_failed">Transferring %1$s failed</string>
+    <string name="err_turn_on_bt" formatted="false">Turn on Bluetooth on your phone.</string>
+    <string name="err_unexpected_answer" formatted="false">Unexpected answer from the camera</string>
+    <string name="err_unexpected_eof" formatted="false">Unexpected end of file</string>
+    <string name="err_usb_denied" formatted="false">No permission for the USB connection. Tap Retry.</string>
+    <string name="err_usb_no_answer" formatted="false">The camera doesn\'t answer. Unplug the USB cable and plug it in again.</string>
+    <string name="err_usb_open" formatted="false">The USB connection could not be opened.</string>
+    <string name="err_wifi_unavailable" formatted="false">Can\'t connect to the camera\'s Wi-Fi network. Is the camera on its send or Smartphone Connect screen, and is the password right?</string>
+    <string name="filter_all" formatted="false">All</string>
+    <string name="filter_new" formatted="false">New</string>
+    <string name="filter_photos" formatted="false">Photos</string>
+    <string name="filter_videos" formatted="false">Videos</string>
+    <string name="find_camera" formatted="false">Find camera</string>
+    <string name="free">%1$s free</string>
+    <string name="free_of">%1$s free of %2$s</string>
+    <string name="greet_afternoon" formatted="false">Good afternoon</string>
+    <string name="greet_evening" formatted="false">Good evening</string>
+    <string name="greet_morning" formatted="false">Good morning</string>
+    <string name="greet_night" formatted="false">Good night</string>
+    <string name="higher" formatted="false">Higher</string>
+    <string name="home_connect_to_start" formatted="false">Connect your camera to get started</string>
+    <string name="home_connected_to">Connected to %1$s</string>
+    <string name="home_live" formatted="false">Live</string>
+    <string name="home_live_view" formatted="false">Live view</string>
+    <string name="home_new">%1$d new</string>
+    <string name="home_no_route_today" formatted="false">No route today yet</string>
+    <string name="home_not_paired" formatted="false">Not paired yet · tap to pair</string>
+    <string name="home_now_live" formatted="false">Live now over Wi-Fi</string>
+    <string name="home_now_via">Connected now via %1$s</string>
+    <string name="home_places">%1$d places</string>
+    <string name="home_recent" formatted="false">Recently imported</string>
+    <string name="home_starts_with_route" formatted="false">Starts with the route</string>
+    <string name="home_today_route">Today %1$s · %2$d points</string>
+    <string name="home_total">%1$d in total</string>
+    <string name="home_usb_or_wifi" formatted="false">USB or Wi-Fi</string>
+    <string name="home_wait_camera_on" formatted="false">Waiting for the camera to switch on</string>
+    <string name="home_your_camera" formatted="false">Your camera</string>
+    <string name="hour_minus" formatted="false">−1 h</string>
+    <string name="hour_plus" formatted="false">+1 h</string>
+    <string name="how_1" formatted="false">While you shoot, your phone saves its position every 30 seconds. When importing, the app looks up where you were when each photo and video was taken and writes that location into the file.</string>
+    <string name="how_2" formatted="false">Photos (JPG) get GPS in their EXIF, videos (MP4) the same location tag phone videos have, and RAW files an .xmp sidecar for Lightroom.</string>
+    <string name="how_3" formatted="false">The time zone follows your location on the route; without a route your phone\'s time zone is used. So the camera\'s time zone setting doesn\'t matter, only its clock has to be right. If it is off, correct it in Settings.</string>
+    <string name="how_title" formatted="false">How does it work?</string>
+    <string name="import_all_new" formatted="false">Import all new</string>
+    <string name="import_bytes">%1$s of %2$s%3$s%4$s</string>
+    <plurals name="import_count">
+        <item quantity="one">%d file imported</item>
+        <item quantity="other">%d files imported</item>
+    </plurals>
+    <string name="import_done" formatted="false">Done</string>
+    <string name="import_failed">Failed (%1$d):</string>
+    <string name="import_keep_connected" formatted="false">Keep the camera connected. The screen stays on while importing.</string>
+    <string name="import_left">" · %1$s left"</string>
+    <string name="import_more">…and %1$d more</string>
+    <string name="import_progress_file">%1$d of %2$d · %3$s</string>
+    <string name="import_running" formatted="false">Importing…</string>
+    <string name="import_speed">" · %1$s/s"</string>
+    <string name="import_stopped" formatted="false">Stopped</string>
+    <string name="import_title" formatted="false">Import</string>
+    <string name="import_where">Find them in your gallery, folder %1$s. RAW files are in %2$s.</string>
+    <string name="import_with_location">%1$d with location</string>
+    <string name="link_background" formatted="false">Works in the background while the route is recorded. If the camera is off, your phone reconnects by itself as soon as you switch it on.</string>
+    <string name="link_camera_setting_off" formatted="false">Connected, but Location Information Link is off on the camera</string>
+    <string name="link_connecting" formatted="false">Connecting…</string>
+    <string name="link_denied" formatted="false">Without Bluetooth and location permission the app can\'t find the camera.</string>
+    <string name="link_find" formatted="false">Find camera</string>
+    <string name="link_forget" formatted="false">Unpair camera</string>
+    <string name="link_intro" formatted="false">Your phone keeps sending its position and the time to the camera. The camera writes the location into every photo and video itself, RAW too, and keeps its clock and time zone right.</string>
+    <string name="link_last_sent">Connected · last location at %1$s (%2$d×)</string>
+    <string name="link_off_until_route" formatted="false">Starts when the route is recorded</string>
+    <string name="link_paired">Paired with %1$s</string>
+    <string name="link_pairing">Pairing with %1$s… Confirm on the camera or phone if asked.</string>
+    <string name="link_ready_to_pair" formatted="false">Ready to pair</string>
+    <string name="link_search_again" formatted="false">Search again</string>
+    <string name="link_searching" formatted="false">Searching…</string>
+    <string name="link_send_to">Send location and time to %1$s</string>
+    <string name="link_step1" formatted="false">On the camera: MENU → Network → Bluetooth Settings → Bluetooth Function: On.</string>
+    <string name="link_step2" formatted="false">In the same menu turn on Location Information Link, then choose Pairing.</string>
+    <string name="link_step3" formatted="false">Tap Find camera below, pick your camera and confirm on the camera.</string>
+    <string name="link_sub" formatted="false">Over Bluetooth, like Sony\'s own app</string>
+    <string name="link_tap_camera" formatted="false">Tap your camera:</string>
+    <string name="link_title" formatted="false">Location to the camera</string>
+    <string name="link_wait_gps" formatted="false">Connected · waiting for GPS</string>
+    <string name="link_waiting" formatted="false">Waiting for the camera (switch it on)</string>
+    <string name="live_view" formatted="false">Live view</string>
+    <string name="loading" formatted="false">Loading…</string>
+    <string name="location_title" formatted="false">Location</string>
+    <string name="lower" formatted="false">Lower</string>
+    <string name="map_empty" formatted="false">Nothing to show yet. Turn on the route under Location; imported photos and videos with a location show up here on the map.</string>
+    <string name="map_points">%1$s · %2$d route points</string>
+    <plurals name="map_shots">
+        <item quantity="one">%d shot</item>
+        <item quantity="other">%d shots</item>
+    </plurals>
+    <string name="map_title" formatted="false">Map</string>
+    <string name="minutes_short">%1$d min</string>
+    <string name="mode_movie">Movie %1$s</string>
+    <plurals name="n_new_files">
+        <item quantity="one">%d new file</item>
+        <item quantity="other">%d new files</item>
+    </plurals>
+    <string name="n_selected">%1$d selected</string>
+    <string name="nothing_to_show" formatted="false">Nothing to show</string>
+    <string name="notif_channel" formatted="false">Location tracking</string>
+    <string name="notif_points">%1$d points this session · last at %2$s</string>
+    <string name="notif_to_camera" formatted="false">Sending location to your camera</string>
+    <string name="notif_tracking" formatted="false">Recording location for your camera</string>
+    <string name="notif_waiting" formatted="false">Waiting for the first location…</string>
+    <string name="of_capacity">of %1$s</string>
+    <string name="one_hour" formatted="false">1 hour</string>
+    <string name="prop_aperture" formatted="false">Aperture</string>
+    <string name="prop_exposure" formatted="false">Exposure</string>
+    <string name="prop_focus" formatted="false">Focus</string>
+    <string name="prop_mode" formatted="false">Mode</string>
+    <string name="prop_shutter" formatted="false">Shutter</string>
+    <string name="prop_wb" formatted="false">White balance</string>
+    <string name="reading_card">Reading card… %1$d items</string>
+    <string name="refresh" formatted="false">Refresh</string>
+    <string name="remote_camera_only" formatted="false">Can only be set on the camera right now (depends on the shooting mode).</string>
+    <string name="remote_connecting" formatted="false">Connecting to the camera…</string>
+    <string name="remote_fps">" · %1$d fps"</string>
+    <string name="remote_intro_title" formatted="false">Control the camera over Wi-Fi</string>
+    <string name="remote_live" formatted="false">Live over Wi-Fi</string>
+    <string name="remote_mode_on_camera" formatted="false">Change the shooting mode on the camera.</string>
+    <string name="remote_placeholder" formatted="false">Live view appears here</string>
+    <string name="remote_step1" formatted="false">On the camera: MENU → Network → Smartphone Connect. The camera turns on its Wi-Fi.</string>
+    <string name="remote_step2" formatted="false">Tap Connect. The app uses the same network name and password as for importing over Wi-Fi.</string>
+    <string name="remote_step3" formatted="false">You see the live view, set aperture, shutter speed, ISO and more, and take photos or film.</string>
+    <string name="remote_title" formatted="false">Remote</string>
+    <string name="retry" formatted="false">Retry</string>
+    <string name="retry_wifi" formatted="false">Try Wi-Fi again</string>
+    <string name="route_clear_text" formatted="false">Files from earlier moments that you import afterwards will no longer get a location.</string>
+    <string name="route_clear_title" formatted="false">Clear route?</string>
+    <string name="route_denied" formatted="false">Without location permission the app can\'t record your route. You can allow it in the app\'s Android settings.</string>
+    <string name="route_hint" formatted="false">Turn on before you start shooting</string>
+    <string name="route_last_point">Last point at %1$s · ±%2$d m</string>
+    <string name="route_off" formatted="false">Route recording is off</string>
+    <string name="route_off_short" formatted="false">Route is off</string>
+    <string name="route_on" formatted="false">Recording route</string>
+    <string name="route_points">%1$d points · the last 90 days</string>
+    <string name="route_saved" formatted="false">Saved route</string>
+    <string name="route_waiting_gps" formatted="false">Waiting for GPS…</string>
+    <string name="seen_date">Last seen %1$s at %2$s</string>
+    <string name="seen_today">Last seen today at %1$s</string>
+    <string name="seen_via">" via %1$s"</string>
+    <string name="seen_yesterday">Last seen yesterday at %1$s</string>
+    <string name="select_all" formatted="false">Select all</string>
+    <string name="selected" formatted="false">Selected</string>
+    <string name="selection_clear" formatted="false">Clear selection</string>
+    <string name="settings_about" formatted="false">About</string>
+    <string name="settings_about_text">ZV Companion %1$s · import over USB and Wi-Fi, remote control with live view, location over Bluetooth</string>
+    <string name="settings_clock" formatted="false">Camera clock correction</string>
+    <string name="settings_clock_reset" formatted="false">Back to 0</string>
+    <string name="settings_clock_sub" formatted="false">If the camera runs slow, add minutes. If it runs fast, subtract them. You don\'t need to correct the time zone: it follows your location on the route, and without a route your phone\'s time zone is used.</string>
+    <string name="settings_geotag" formatted="false">Write location into files</string>
+    <string name="settings_geotag_section" formatted="false">Adding location</string>
+    <string name="settings_geotag_sub" formatted="false">Based on your saved route</string>
+    <string name="settings_hide_imported" formatted="false">Hide imported files</string>
+    <string name="settings_hide_imported_sub" formatted="false">Only show what isn\'t on your phone yet</string>
+    <string name="settings_import" formatted="false">Importing</string>
+    <string name="settings_max_gap" formatted="false">Maximum gap to a route point</string>
+    <string name="settings_max_gap_sub" formatted="false">How far a shot may be from the nearest point in time</string>
+    <string name="settings_raw" formatted="false">Show and import RAW files (ARW)</string>
+    <string name="settings_raw_where">Saved in %1$s</string>
+    <string name="settings_reset_history" formatted="false">Clear import history</string>
+    <string name="settings_reset_history_sub" formatted="false">Everything counts as new again</string>
+    <string name="settings_reset_text" formatted="false">Files on your phone stay. The app only forgets what it already transferred.</string>
+    <string name="settings_reset_title" formatted="false">Clear import history?</string>
+    <string name="settings_title" formatted="false">Settings</string>
+    <string name="shots_left">%1$d shots left</string>
+    <string name="sony_camera" formatted="false">Sony camera</string>
+    <string name="state_off" formatted="false">Off</string>
+    <string name="tab_home" formatted="false">Overview</string>
+    <string name="tab_import" formatted="false">Import</string>
+    <string name="tab_location" formatted="false">Location</string>
+    <string name="tab_map" formatted="false">Map</string>
+    <string name="tab_remote" formatted="false">Remote</string>
+    <string name="today" formatted="false">Today</string>
+    <string name="usb_permission" formatted="false">Allow the USB connection</string>
+    <string name="usb_permission_again" formatted="false">Ask again</string>
+    <string name="usb_step1" formatted="false">On the camera: MENU → Network → USB Connection → MTP. (On some firmware it is under Setup → USB.)</string>
+    <string name="usb_step2" formatted="false">Connect the camera to your phone with a USB-C cable and switch the camera on.</string>
+    <string name="usb_step3" formatted="false">Choose \"ZV Companion\" when Android asks which app to open. Tick \"Always\" and the app opens by itself from then on.</string>
+    <string name="usb_sub" formatted="false">Fast and reliable, also for large 4K videos</string>
+    <string name="usb_title" formatted="false">Connect your camera over USB</string>
+    <string name="via_wifi" formatted="false">Wi-Fi</string>
+    <string name="w_connected" formatted="false">Connected</string>
+    <string name="w_free" formatted="false">Free</string>
+    <string name="w_not_connected" formatted="false">Not connected yet</string>
+    <string name="w_not_paired" formatted="false">Not paired</string>
+    <string name="w_off" formatted="false">Off</string>
+    <string name="w_problem" formatted="false">Problem</string>
+    <string name="w_route_off" formatted="false">Route is off</string>
+    <string name="w_route_on" formatted="false">Recording route</string>
+    <string name="w_start" formatted="false">Start</string>
+    <string name="w_starting" formatted="false">Starting…</string>
+    <string name="w_stop" formatted="false">Stop</string>
+    <string name="w_waiting" formatted="false">Waiting for camera</string>
+    <string name="wb_auto" formatted="false">Auto</string>
+    <string name="wb_cloudy" formatted="false">Cloudy</string>
+    <string name="wb_custom">Custom %1$d</string>
+    <string name="wb_daylight" formatted="false">Daylight</string>
+    <string name="wb_fl_cool" formatted="false">Fluor. cool white</string>
+    <string name="wb_fl_day_white" formatted="false">Fluor. day white</string>
+    <string name="wb_fl_daylight" formatted="false">Fluor. daylight</string>
+    <string name="wb_fl_warm" formatted="false">Fluor. warm white</string>
+    <string name="wb_flash" formatted="false">Flash</string>
+    <string name="wb_incandescent" formatted="false">Incandescent</string>
+    <string name="wb_kelvin" formatted="false">Color temp.</string>
+    <string name="wb_shade" formatted="false">Shade</string>
+    <string name="wb_underwater" formatted="false">Underwater</string>
+    <string name="widget_description" formatted="false">Camera battery, card space, location to camera and route on/off</string>
+    <string name="wifi_change" formatted="false">Change network</string>
+    <string name="wifi_connect" formatted="false">Connect over Wi-Fi</string>
+    <string name="wifi_disconnect" formatted="false">Disconnect Wi-Fi</string>
+    <string name="wifi_password" formatted="false">Password</string>
+    <string name="wifi_save_connect" formatted="false">Save and connect</string>
+    <string name="wifi_ssid" formatted="false">Network name (DIRECT-…:ZV-E10)</string>
+    <string name="wifi_step1" formatted="false">On the camera press ▶ (playback), then the send button. Or: MENU → Network → Send to Smartphone.</string>
+    <string name="wifi_step2" formatted="false">Pick a few images and confirm. The camera now shows a network name and password.</string>
+    <string name="wifi_step3_connect">Tap Connect. Network: %1$s</string>
+    <string name="wifi_step3_enter" formatted="false">Enter them here once; the app remembers them.</string>
+    <string name="wifi_sub" formatted="false">No cable; slower than USB</string>
+    <string name="wifi_title" formatted="false">Or over Wi-Fi</string>
+    <string name="yesterday" formatted="false">Yesterday</string>
 </resources>

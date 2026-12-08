@@ -1,5 +1,9 @@
 package nl.zvcompanion.ui
 
+import kotlin.math.roundToInt
+import nl.zvcompanion.trp
+import nl.zvcompanion.tr
+import nl.zvcompanion.R
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
@@ -78,9 +82,9 @@ fun RemoteScreen(vm: AppViewModel) {
         ) {
             CircularProgressIndicator()
             Spacer(Modifier.height(16.dp))
-            Text("Verbinden met de camera…")
+            Text(tr(R.string.remote_connecting))
             Spacer(Modifier.height(8.dp))
-            Text("Sta de verbinding toe als Android erom vraagt.", color = Muted, fontSize = 13.sp)
+            Text(tr(R.string.allow_connection), color = Muted, fontSize = 13.sp)
         }
         is RemoteState.Live -> RemoteLive(vm, s)
     }
@@ -92,7 +96,7 @@ private fun RemoteIntro(vm: AppViewModel, error: String?) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Bediening", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        Text(tr(R.string.remote_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
         Box(
             Modifier.fillMaxWidth().aspectRatio(3f / 2f).clip(RoundedCornerShape(24.dp))
                 .background(MaterialTheme.colorScheme.surfaceContainer),
@@ -101,17 +105,17 @@ private fun RemoteIntro(vm: AppViewModel, error: String?) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 IconBadge(Icons.Outlined.SettingsRemote, Accent)
                 Spacer(Modifier.height(12.dp))
-                Text("Livebeeld verschijnt hier", color = Muted)
+                Text(tr(R.string.remote_placeholder), color = Muted)
             }
         }
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Camera bedienen via wifi", style = MaterialTheme.typography.titleMedium)
-                Step(1, "Op de camera: MENU → Netwerk → Smartphone Connect. De camera zet zijn wifi aan.")
-                Step(2, "Tik op Verbinden. De app gebruikt dezelfde netwerknaam en hetzelfde wachtwoord als bij importeren via wifi.")
-                Step(3, "Je ziet het livebeeld, stelt diafragma, sluitertijd, ISO en meer in, en maakt foto's of filmt.")
+                Text(tr(R.string.remote_intro_title), style = MaterialTheme.typography.titleMedium)
+                Step(1, tr(R.string.remote_step1))
+                Step(2, tr(R.string.remote_step2))
+                Step(3, tr(R.string.remote_step3))
                 if (error != null) Text(error, color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
-                Button(onClick = vm.remote::connect, modifier = Modifier.fillMaxWidth()) { Text("Verbinden") }
+                Button(onClick = vm::connectRemote, modifier = Modifier.fillMaxWidth()) { Text(tr(R.string.action_connect)) }
             }
         }
     }
@@ -161,17 +165,17 @@ private fun Header(vm: AppViewModel, s: RemoteState.Live) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(8.dp).clip(CircleShape).background(Ok))
                 Spacer(Modifier.width(6.dp))
-                Text("Live via wifi" + if (s.fps > 0) " · ${"%.0f".format(s.fps)} bps" else "", color = Muted, fontSize = 13.sp)
+                Text(tr(R.string.remote_live) + if (s.fps > 0) tr(R.string.remote_fps, s.fps.roundToInt()) else "", color = Muted, fontSize = 13.sp)
             }
         }
-        IconButton(onClick = vm.remote::disconnect) { Icon(Icons.Outlined.LinkOff, "Verbreken") }
+        IconButton(onClick = vm.remote::disconnect) { Icon(Icons.Outlined.LinkOff, tr(R.string.disconnect)) }
     }
 }
 
 @Composable
 private fun LiveView(frame: androidx.compose.ui.graphics.ImageBitmap?, s: RemoteState.Live, modifier: Modifier) {
     Box(modifier.clip(RoundedCornerShape(20.dp)).background(Color.Black)) {
-        if (frame != null) Image(frame, "Livebeeld", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+        if (frame != null) Image(frame, tr(R.string.live_view), Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
         else CircularProgressIndicator(Modifier.align(Alignment.Center))
         Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             s.props[SonyProps.EXPOSURE_MODE]?.let { Pill(SonyProps.format(it.code, it.value)) }
@@ -237,8 +241,8 @@ private fun Dial(prop: CameraProp, onSet: (Long) -> Unit) {
     }
     if (!prop.canChange || values.isEmpty()) {
         Text(
-            if (prop.code == SonyProps.EXPOSURE_MODE) "De opnamestand verander je op de camera."
-            else "Kan nu alleen op de camera worden ingesteld (hangt af van de opnamestand).",
+            if (prop.code == SonyProps.EXPOSURE_MODE) tr(R.string.remote_mode_on_camera)
+            else tr(R.string.remote_camera_only),
             color = Muted, fontSize = 13.sp,
         )
         return
@@ -248,7 +252,7 @@ private fun Dial(prop: CameraProp, onSet: (Long) -> Unit) {
     LaunchedEffect(prop.code, index) { list.animateScrollToItem((index - 2).coerceAtLeast(0)) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         IconButton(onClick = { values.getOrNull(index - 1)?.let(onSet) }, enabled = index > 0) {
-            Icon(Icons.Outlined.ChevronLeft, "Lager")
+            Icon(Icons.Outlined.ChevronLeft, tr(R.string.lower))
         }
         LazyRow(Modifier.weight(1f), state = list, contentPadding = PaddingValues(horizontal = 4.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -265,7 +269,7 @@ private fun Dial(prop: CameraProp, onSet: (Long) -> Unit) {
             }
         }
         IconButton(onClick = { values.getOrNull(index + 1)?.let(onSet) }, enabled = index < values.size - 1) {
-            Icon(Icons.Outlined.ChevronRight, "Hoger")
+            Icon(Icons.Outlined.ChevronRight, tr(R.string.higher))
         }
     }
 }

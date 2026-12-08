@@ -1,5 +1,8 @@
 package nl.zvcompanion.ui
 
+import nl.zvcompanion.trp
+import nl.zvcompanion.tr
+import nl.zvcompanion.R
 import android.content.Intent
 import android.net.Uri
 import android.util.Size
@@ -85,21 +88,21 @@ fun HomeScreen(vm: AppViewModel, onNavigate: (Int) -> Unit) {
                 Text("ZV COMPANION", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
                 Text(greeting(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
             }
-            IconButton(onClick = { onNavigate(TAB_SETTINGS) }) { Icon(Icons.Outlined.Settings, "Instellingen") }
+            IconButton(onClick = { onNavigate(TAB_SETTINGS) }) { Icon(Icons.Outlined.Settings, tr(R.string.settings_title)) }
         }
 
         val live = when {
-            camera is CameraState.Ready -> "Nu verbonden via ${if ((camera as CameraState.Ready).viaWifi) "wifi" else "USB"}"
-            remote is RemoteState.Live -> "Nu live via wifi"
+            camera is CameraState.Ready -> tr(R.string.home_now_via, if ((camera as CameraState.Ready).viaWifi) tr(R.string.via_wifi) else "USB")
+            remote is RemoteState.Live -> tr(R.string.home_now_live)
             else -> null
         }
         CameraHero(status ?: LastStatus(), live) { onNavigate(TAB_IMPORT) }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val newCount = (camera as? CameraState.Ready)?.let { vm.newFiles().size }
-            QuickAction(Icons.Outlined.Download, "Importeren", newCount?.let { "$it nieuw" } ?: "USB of wifi", Modifier.weight(1f)) { onNavigate(TAB_IMPORT) }
-            QuickAction(Icons.Outlined.SettingsRemote, "Bediening", if (remote is RemoteState.Live) "Live" else "Livebeeld", Modifier.weight(1f)) { onNavigate(TAB_REMOTE) }
-            QuickAction(Icons.Outlined.Map, "Kaart", "${overview.placedCount} plekken", Modifier.weight(1f)) { onNavigate(TAB_MAP) }
+            QuickAction(Icons.Outlined.Download, tr(R.string.tab_import), newCount?.let { tr(R.string.home_new, it) } ?: tr(R.string.home_usb_or_wifi), Modifier.weight(1f)) { onNavigate(TAB_IMPORT) }
+            QuickAction(Icons.Outlined.SettingsRemote, tr(R.string.tab_remote), tr(if (remote is RemoteState.Live) R.string.home_live else R.string.home_live_view), Modifier.weight(1f)) { onNavigate(TAB_REMOTE) }
+            QuickAction(Icons.Outlined.Map, tr(R.string.tab_map), tr(R.string.home_places, overview.placedCount), Modifier.weight(1f)) { onNavigate(TAB_MAP) }
         }
 
         LocationCard(vm, overview) { onNavigate(TAB_LOCATION) }
@@ -107,8 +110,8 @@ fun HomeScreen(vm: AppViewModel, onNavigate: (Int) -> Unit) {
         if (overview.recent.isNotEmpty()) {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text("Laatst geïmporteerd", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                    Text("${overview.importedCount} in totaal", color = Muted, fontSize = 13.sp)
+                    Text(tr(R.string.home_recent), style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                    Text(tr(R.string.home_total, overview.importedCount), color = Muted, fontSize = 13.sp)
                 }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(overview.recent, key = { it.uri }) { RecentTile(it) }
@@ -132,7 +135,7 @@ private fun CameraHero(s: LastStatus, live: String?, onClick: () -> Unit) {
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(s.model.ifBlank { "Je camera" }, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                Text(s.model.ifBlank { tr(R.string.home_your_camera) }, fontSize = 24.sp, fontWeight = FontWeight.Bold)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (live != null) {
                         Box(Modifier.size(8.dp).clip(CircleShape).background(Ok))
@@ -143,12 +146,12 @@ private fun CameraHero(s: LastStatus, live: String?, onClick: () -> Unit) {
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
-            Gauge("Accu", s.battery?.let { "$it%" } ?: "--", s.battery?.let { it / 100f },
+            Gauge(tr(R.string.battery), s.battery?.let { "$it%" } ?: "--", s.battery?.let { it / 100f },
                 if ((s.battery ?: 100) <= 20) Color(0xFFFF5A4D) else Ok, Modifier.weight(1f))
             val used = if (s.freeBytes != null && s.capacityBytes != null && s.capacityBytes > 0)
                 1f - s.freeBytes.toFloat() / s.capacityBytes else null
-            Gauge("Kaart", s.freeBytes?.let { "${formatBytes(it)} vrij" } ?: "--", used, Accent, Modifier.weight(1f),
-                s.capacityBytes?.let { "van ${formatBytes(it)}" } ?: s.shotsLeft?.let { "$it foto's over" })
+            Gauge(tr(R.string.card), s.freeBytes?.let { tr(R.string.free, formatBytes(it)) } ?: "--", used, Accent, Modifier.weight(1f),
+                s.capacityBytes?.let { tr(R.string.of_capacity, formatBytes(it)) } ?: s.shotsLeft?.let { tr(R.string.shots_left, it.toInt()) })
         }
     }
 }
@@ -199,10 +202,10 @@ private fun LocationCard(vm: AppViewModel, overview: Overview, onOpen: () -> Uni
             Icon(Icons.Outlined.Route, null, tint = if (running) Accent else Muted)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(if (running) "Route wordt bijgehouden" else "Route staat uit", fontWeight = FontWeight.SemiBold)
+                Text(tr(if (running) R.string.route_on else R.string.route_off_short), fontWeight = FontWeight.SemiBold)
                 Text(
-                    if (overview.todayPoints > 0) "Vandaag ${formatKm(overview.todayMeters)} · ${overview.todayPoints} punten"
-                    else "Vandaag nog geen route", color = Muted, fontSize = 13.sp,
+                    if (overview.todayPoints > 0) tr(R.string.home_today_route, formatKm(overview.todayMeters), overview.todayPoints)
+                    else tr(R.string.home_no_route_today), color = Muted, fontSize = 13.sp,
                 )
             }
             Switch(checked = running, onCheckedChange = { vm.setTracking(it) })
@@ -212,15 +215,15 @@ private fun LocationCard(vm: AppViewModel, overview: Overview, onOpen: () -> Uni
             Icon(if (connected) Icons.Outlined.BluetoothConnected else Icons.Outlined.Bluetooth, null, tint = if (connected) Ok else Muted)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text("Locatie naar de camera", fontWeight = FontWeight.SemiBold)
+                Text(tr(R.string.link_title), fontWeight = FontWeight.SemiBold)
                 Text(
                     when {
-                        s.bleAddress.isBlank() -> "Nog niet gekoppeld · tik om te koppelen"
-                        !s.locationToCamera -> "Staat uit"
-                        link is LinkState.Connected -> "Verbonden met ${s.bleName.ifBlank { "camera" }}"
-                        link is LinkState.Waiting -> "Wacht tot de camera aangaat"
+                        s.bleAddress.isBlank() -> tr(R.string.home_not_paired)
+                        !s.locationToCamera -> tr(R.string.state_off)
+                        link is LinkState.Connected -> tr(R.string.home_connected_to, s.bleName.ifBlank { tr(R.string.camera_generic) })
+                        link is LinkState.Waiting -> tr(R.string.home_wait_camera_on)
                         link is LinkState.Problem -> (link as LinkState.Problem).message
-                        else -> "Start met de route"
+                        else -> tr(R.string.home_starts_with_route)
                     },
                     color = Muted, fontSize = 13.sp,
                 )
@@ -253,16 +256,30 @@ private fun RecentTile(item: RecentMedia) {
 }
 
 private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_OF_DAY)) {
-    in 5..11 -> "Goedemorgen"
-    in 12..17 -> "Goedemiddag"
-    in 18..23 -> "Goedenavond"
-    else -> "Goedenacht"
+    in 5..11 -> tr(R.string.greet_morning)
+    in 12..17 -> tr(R.string.greet_afternoon)
+    in 18..23 -> tr(R.string.greet_evening)
+    else -> tr(R.string.greet_night)
 }
 
 private fun seen(s: LastStatus): String =
-    if (s.time == 0L) "Sluit je camera aan om te beginnen"
-    else "Laatst gezien ${dayLabel(s.time).lowercase()} om ${formatTime(s.time)}" +
-        if (s.via.isNotBlank()) " via ${s.via}" else ""
+    if (s.time == 0L) tr(R.string.home_connect_to_start)
+    else seenText(s.time) + if (s.via.isNotBlank()) tr(R.string.seen_via, viaLabel(s.via)) else ""
+
+/** How the camera was connected, as stored ("wifi" or "USB"), in the app's language. */
+fun viaLabel(via: String): String = if (via == "wifi") tr(R.string.via_wifi) else via
+
+/** "Last seen today at 20:50", "… yesterday …" or "… 3 Dec at …". */
+fun seenText(time: Long): String {
+    val day = dayKey(time)
+    return when (day) {
+        dayKey(System.currentTimeMillis()) -> tr(R.string.seen_today, formatTime(time))
+        dayKey(System.currentTimeMillis() - 24 * 3600 * 1000) -> tr(R.string.seen_yesterday, formatTime(time))
+        else -> tr(R.string.seen_date, java.text.SimpleDateFormat(
+            android.text.format.DateFormat.getBestDateTimePattern(java.util.Locale.getDefault(), "dMMM"),
+            java.util.Locale.getDefault()).format(java.util.Date(time)), formatTime(time))
+    }
+}
 
 private fun formatKm(m: Double): String =
-    if (m < 1000) "${m.toInt()} m" else String.format(java.util.Locale.forLanguageTag("nl-NL"), "%.1f km", m / 1000)
+    if (m < 1000) "${m.toInt()} m" else String.format(java.util.Locale.getDefault(), "%.1f km", m / 1000)

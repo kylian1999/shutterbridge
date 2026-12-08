@@ -1,5 +1,8 @@
 package nl.zvcompanion.ui
 
+import nl.zvcompanion.trp
+import nl.zvcompanion.tr
+import nl.zvcompanion.R
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -67,25 +70,24 @@ fun CameraLinkCard(vm: AppViewModel) {
                 IconBadge(if (link is LinkState.Connected) Icons.Outlined.BluetoothConnected else Icons.Outlined.Bluetooth, Accent)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text("Locatie naar de camera", style = MaterialTheme.typography.titleMedium)
-                    Text("Via Bluetooth, zoals Sony's eigen app", color = Muted, fontSize = 13.sp)
+                    Text(tr(R.string.link_title), style = MaterialTheme.typography.titleMedium)
+                    Text(tr(R.string.link_sub), color = Muted, fontSize = 13.sp)
                 }
             }
 
             if (s.bleAddress.isBlank()) {
                 Text(
-                    "Je telefoon stuurt dan steeds je positie en de tijd naar de camera. Die zet de locatie zelf " +
-                        "in elke foto en video, ook in RAW, en houdt zijn klok en tijdzone gelijk.",
+                    tr(R.string.link_intro),
                     color = Muted, fontSize = 14.sp,
                 )
-                Step(1, "Op de camera: MENU → Netwerk → Bluetooth-instellingen → Bluetooth-functie: Aan.")
-                Step(2, "Zet in hetzelfde menu Locatie-info koppelen aan, en kies dan Koppelen.")
-                Step(3, "Tik hieronder op Camera zoeken, kies je camera en bevestig op de camera.")
+                Step(1, tr(R.string.link_step1))
+                Step(2, tr(R.string.link_step2))
+                Step(3, tr(R.string.link_step3))
                 PairingArea(vm, pairing, onSearch = { withPermissions { vm.pairing.search() } })
             } else {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("Locatie en tijd sturen naar ${s.bleName.ifBlank { "camera" }}")
+                        Text(tr(R.string.link_send_to, s.bleName.ifBlank { tr(R.string.camera_generic) }))
                         Text(linkText(link, s.locationToCamera), color = Muted, fontSize = 13.sp)
                     }
                     Spacer(Modifier.width(12.dp))
@@ -94,15 +96,14 @@ fun CameraLinkCard(vm: AppViewModel) {
                     })
                 }
                 if (s.locationToCamera) Text(
-                    "Werkt op de achtergrond zolang de route wordt bijgehouden. Staat de camera uit, " +
-                        "dan maakt je telefoon vanzelf weer verbinding zodra je hem aanzet.",
+                    tr(R.string.link_background),
                     color = Muted, fontSize = 13.sp,
                 )
                 HorizontalDivider()
-                TextButton(onClick = vm::forgetCamera) { Text("Camera ontkoppelen") }
+                TextButton(onClick = vm::forgetCamera) { Text(tr(R.string.link_forget)) }
             }
             if (denied) Text(
-                "Zonder toestemming voor Bluetooth en locatie kan de app de camera niet vinden.",
+                tr(R.string.link_denied),
                 color = MaterialTheme.colorScheme.error, fontSize = 13.sp,
             )
         }
@@ -113,13 +114,13 @@ fun CameraLinkCard(vm: AppViewModel) {
 private fun PairingArea(vm: AppViewModel, state: CameraPairing.State, onSearch: () -> Unit) {
     when (state) {
         CameraPairing.State.Idle -> Button(onClick = onSearch, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Outlined.Bluetooth, null); Spacer(Modifier.width(8.dp)); Text("Camera zoeken")
+            Icon(Icons.Outlined.Bluetooth, null); Spacer(Modifier.width(8.dp)); Text(tr(R.string.link_find))
         }
         is CameraPairing.State.Searching -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
                 Spacer(Modifier.width(10.dp))
-                Text(if (state.found.isEmpty()) "Zoeken…" else "Tik op je camera:", fontSize = 14.sp)
+                Text(tr(if (state.found.isEmpty()) R.string.link_searching else R.string.link_tap_camera), fontSize = 14.sp)
             }
             state.found.forEach { cam ->
                 Row(
@@ -130,35 +131,35 @@ private fun PairingArea(vm: AppViewModel, state: CameraPairing.State, onSearch: 
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text(cam.name)
-                        Text(if (cam.pairingMode) "Klaar om te koppelen" else cam.address, color = Muted, fontSize = 12.sp)
+                        Text(if (cam.pairingMode) tr(R.string.link_ready_to_pair) else cam.address, color = Muted, fontSize = 12.sp)
                     }
                 }
             }
-            TextButton(onClick = vm.pairing::reset) { Text("Stoppen") }
+            TextButton(onClick = vm.pairing::reset) { Text(tr(R.string.action_stop)) }
         }
         is CameraPairing.State.Pairing -> Row(verticalAlignment = Alignment.CenterVertically) {
             CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
             Spacer(Modifier.width(10.dp))
-            Text("Koppelen met ${state.camera.name}… Bevestig op de camera of telefoon als die erom vraagt.", fontSize = 14.sp)
+            Text(tr(R.string.link_pairing, state.camera.name), fontSize = 14.sp)
         }
-        is CameraPairing.State.Paired -> Text("Gekoppeld met ${state.camera.name}", color = Accent)
+        is CameraPairing.State.Paired -> Text(tr(R.string.link_paired, state.camera.name), color = Accent)
         is CameraPairing.State.Failed -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(state.message, color = MaterialTheme.colorScheme.error, fontSize = 14.sp)
-            OutlinedButton(onClick = onSearch) { Text("Opnieuw zoeken") }
+            OutlinedButton(onClick = onSearch) { Text(tr(R.string.link_search_again)) }
         }
     }
 }
 
 private fun linkText(link: LinkState, on: Boolean): String = when {
-    !on -> "Staat uit"
+    !on -> tr(R.string.state_off)
     else -> when (link) {
-        LinkState.Off -> "Start zodra de route wordt bijgehouden"
-        LinkState.Waiting -> "Wacht op de camera (zet hem aan)"
-        LinkState.Connecting -> "Verbinden…"
+        LinkState.Off -> tr(R.string.link_off_until_route)
+        LinkState.Waiting -> tr(R.string.link_waiting)
+        LinkState.Connecting -> tr(R.string.link_connecting)
         is LinkState.Connected -> when {
-            link.linkOnCamera == false -> "Verbonden, maar Locatie-info koppelen staat uit op de camera"
-            link.lastSent > 0 -> "Verbonden · laatste locatie om ${formatTime(link.lastSent)} (${link.sent}×)"
-            else -> "Verbonden · wacht op GPS"
+            link.linkOnCamera == false -> tr(R.string.link_camera_setting_off)
+            link.lastSent > 0 -> tr(R.string.link_last_sent, formatTime(link.lastSent), link.sent)
+            else -> tr(R.string.link_wait_gps)
         }
         is LinkState.Problem -> link.message
     }

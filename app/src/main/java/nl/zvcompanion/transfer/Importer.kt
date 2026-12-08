@@ -1,5 +1,7 @@
 package nl.zvcompanion.transfer
 
+import nl.zvcompanion.tr
+import nl.zvcompanion.R
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
@@ -179,7 +181,7 @@ class Importer(context: Context) {
                 lastError = e
             }
         }
-        throw IOException("Kan geen bestand aanmaken op de telefoon", lastError)
+        throw IOException(tr(R.string.err_create_file), lastError)
     }
 
     /**
@@ -274,7 +276,7 @@ class Importer(context: Context) {
             put(MediaStore.MediaColumns.RELATIVE_PATH, folder)
         }
         val uri = resolver.insert(MediaStore.Files.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY), values)
-            ?: throw IOException("Kan XMP-bestand niet aanmaken")
+            ?: throw IOException(tr(R.string.err_create_xmp))
         resolver.openOutputStream(uri)!!.use { it.write(XmpSidecar.build(fix).toByteArray()) }
     }
 
@@ -294,7 +296,7 @@ private class FdRandomAccess(private val fd: FileDescriptor) : RandomAccess {
         var off = 0
         while (off < length) {
             val n = Os.pread(fd, buf, off, length - off, position + off)
-            if (n <= 0) throw IOException("Onverwacht einde van het bestand")
+            if (n <= 0) throw IOException(tr(R.string.err_unexpected_eof))
             off += n
         }
         return buf

@@ -1,38 +1,40 @@
 package nl.zvcompanion.ui
 
+import nl.zvcompanion.trp
+import nl.zvcompanion.tr
+import nl.zvcompanion.R
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 
-private val dutch = Locale.forLanguageTag("nl-NL")
 
 fun formatBytes(bytes: Long): String = when {
-    bytes >= 1L shl 30 -> String.format(dutch, "%.1f GB", bytes / (1L shl 30).toDouble())
-    bytes >= 1L shl 20 -> String.format(dutch, "%.0f MB", bytes / (1L shl 20).toDouble())
-    else -> String.format(dutch, "%.0f kB", bytes / 1024.0)
+    bytes >= 1L shl 30 -> String.format(Locale.getDefault(), "%.1f GB", bytes / (1L shl 30).toDouble())
+    bytes >= 1L shl 20 -> String.format(Locale.getDefault(), "%.0f MB", bytes / (1L shl 20).toDouble())
+    else -> String.format(Locale.getDefault(), "%.0f kB", bytes / 1024.0)
 }
 
 fun formatDuration(seconds: Long): String = when {
-    seconds < 60 -> "${seconds}s"
-    seconds < 3600 -> "${seconds / 60} min"
-    else -> "${seconds / 3600} u ${(seconds % 3600) / 60} min"
+    seconds < 60 -> tr(R.string.dur_seconds, seconds.toInt())
+    seconds < 3600 -> tr(R.string.dur_minutes, (seconds / 60).toInt())
+    else -> tr(R.string.dur_hours_minutes, (seconds / 3600).toInt(), ((seconds % 3600) / 60).toInt())
 }
 
 fun formatOffset(minutes: Int): String {
-    if (minutes == 0) return "0 min"
+    if (minutes == 0) return tr(R.string.dur_minutes, 0)
     val sign = if (minutes > 0) "+" else "−"
     val h = abs(minutes) / 60
     val m = abs(minutes) % 60
     return sign + when {
-        h == 0 -> "$m min"
-        m == 0 -> "$h u"
-        else -> "$h u $m min"
+        h == 0 -> tr(R.string.dur_minutes, m)
+        m == 0 -> tr(R.string.dur_hours, h)
+        else -> tr(R.string.dur_hours_minutes, h, m)
     }
 }
 
-fun formatTime(ms: Long): String = SimpleDateFormat("HH:mm", dutch).format(Date(ms))
+fun formatTime(ms: Long): String = SimpleDateFormat("HH:mm", Locale.getDefault()).format(Date(ms))
 
 /** Groups by calendar day. */
 fun dayKey(ms: Long): Long {
@@ -44,8 +46,8 @@ fun dayLabel(ms: Long): String {
     val today = dayKey(System.currentTimeMillis())
     val yesterday = dayKey(System.currentTimeMillis() - 24 * 3600 * 1000)
     return when (dayKey(ms)) {
-        today -> "Vandaag"
-        yesterday -> "Gisteren"
-        else -> SimpleDateFormat("EEEE d MMMM yyyy", dutch).format(Date(ms)).replaceFirstChar { it.uppercase() }
+        today -> tr(R.string.today)
+        yesterday -> tr(R.string.yesterday)
+        else -> SimpleDateFormat(android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEEEdMMMMyyyy"), Locale.getDefault()).format(Date(ms)).replaceFirstChar { it.uppercase() }
     }
 }
