@@ -67,4 +67,4 @@ traffic goes only to the camera and, for the map, to OpenStreetMap tile servers.
 
 ## License
 
-See [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE).
