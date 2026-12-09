@@ -49,6 +49,11 @@ data class ImportResult(
     val rawFolder: String = "",
 )
 
+/** The camera an import reads from, replaced when the connection is made again. */
+private class Source(var camera: FileSource, val reconnect: (() -> FileSource?)?) {
+    var reconnected = false
+}
+
 class Importer(context: Context) {
     private val resolver = context.contentResolver
     private val filesDir = context.filesDir
@@ -63,8 +68,11 @@ class Importer(context: Context) {
         track: Track?,
         imported: ImportedStore,
         cancelled: AtomicBoolean,
+        /** Connects again after the connection dropped (Wi-Fi); null when that is not possible. */
+        reconnect: (() -> FileSource?)? = null,
         onProgress: (ImportProgress) -> Unit,
     ): ImportResult {
+        val source = Source(camera, reconnect)
         val model = (camera as? io.github.kylian1999.shutterbridge.camera.CameraSource)?.model ?: ""
         photoFolder = photoFolder(model)
         rawFolder = rawFolder(model)
@@ -80,7 +88,7 @@ class Importer(context: Context) {
         for ((i, file) in files.withIndex()) {
             if (cancelled.get()) { wasCancelled = true; break }
             try {
-                val located = importOne(camera, file, settings, track, cancelled) { bytes ->
+                val located = importOne(source, file, settings, track, cancelled) { bytes ->
                     val done = finishedBytes + bytes
                     val seconds = (SystemClock.elapsedRealtime() - start) / 1000.0
                     onProgress(
@@ -109,9 +117,34 @@ class Importer(context: Context) {
         return ImportResult(count, withLocation, failed, wasCancelled, photoFolder, rawFolder)
     }
 
+    /**
+     * Downloads [file]; when the connection drops, connects again and carries on from the last
+     * byte that arrived instead of failing the rest of the import.
+     */
+    private fun download(source: Source, file: CameraFile, fd: android.os.ParcelFileDescriptor, cancelled: AtomicBoolean, onBytes: (Long) -> Unit) {
+        var target = if (source.reconnected) source.camera.relocate(file) ?: throw IOException(tr(R.string.err_file_gone, file.name)) else file
+        var got = 0L
+        var tries = 0
+        while (true) {
+            try {
+                source.camera.download(target, fd, cancelled, { b -> got = b; onBytes(b) }, got)
+                return
+            } catch (e: IOException) {
+                val reconnect = source.reconnect
+                val lost = e is java.net.SocketException || e is java.net.SocketTimeoutException ||
+                    (source.camera as? io.github.kylian1999.shutterbridge.camera.CameraSource)?.alive == false
+                if (cancelled.get() || reconnect == null || !lost || ++tries > 3) throw e
+                android.util.Log.w("ShutterBuddy", "Connection lost during ${file.name} at $got bytes (${e.message}); connecting again")
+                source.camera = reconnect() ?: throw e
+                source.reconnected = true
+                target = source.camera.relocate(file) ?: throw IOException(tr(R.string.err_file_gone, file.name))
+            }
+        }
+    }
+
     /** Returns true if a location was written. */
     private fun importOne(
-        camera: FileSource,
+        source: Source,
         file: CameraFile,
         settings: AppSettings,
         track: Track?,
@@ -121,7 +154,7 @@ class Importer(context: Context) {
         val (uri, folder) = createPending(file)
         var success = false
         try {
-            resolver.openFileDescriptor(uri, "rw")!!.use { camera.download(file, it, cancelled, onBytes) }
+            resolver.openFileDescriptor(uri, "rw")!!.use { fd -> download(source, file, fd, cancelled, onBytes) }
 
             val local = cameraClock(uri, file).plusMinutes(settings.clockOffsetMinutes.toLong())
             val taken = CaptureTime.resolve(local, track)

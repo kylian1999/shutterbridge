@@ -433,4 +433,7 @@
     <string name="home_take_photo_ready">Tap to shoot</string>
     <string name="home_take_photo_off">Not connected</string>
     <string name="shutter_not_connected">The camera is not connected over Bluetooth. Turn it on and wait for the connection.</string>
+    <string name="import_reconnecting">Connecting again… (%1$d of %2$d done)</string>
+    <string name="err_file_gone">%1$s is no longer on the card</string>
+    <string name="import_tip_other_wifi">Tip: your phone is also on another Wi-Fi network. Switching that off (or importing away from it) can make this faster.</string>
 </resources>

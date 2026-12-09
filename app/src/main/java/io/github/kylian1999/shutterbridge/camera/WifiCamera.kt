@@ -107,9 +107,12 @@ class WifiCamera private constructor(private val ptp: PtpIp) : CameraSource {
         target: ParcelFileDescriptor,
         cancelled: AtomicBoolean,
         onProgress: (Long) -> Unit,
+        startAt: Long,
     ) {
         val out = FileOutputStream(target.fileDescriptor)
-        var offset = 0L
+        out.channel.position(startAt)
+        var offset = startAt
+        if (startAt > 0) Log.i(TAG, "Carrying on with ${file.name} at $startAt of ${file.size} bytes")
         val counting = object : OutputStream() {
             override fun write(b: Int) { out.write(b); offset++ }
             override fun write(b: ByteArray, off: Int, len: Int) {
@@ -131,7 +134,20 @@ class WifiCamera private constructor(private val ptp: PtpIp) : CameraSource {
         }
         out.flush()
         val seconds = (SystemClock.elapsedRealtime() - started) / 1000.0
-        Log.i(TAG, "Downloaded ${file.name}: ${file.size} bytes in %.1f s (%.2f MB/s)".format(seconds, file.size / seconds / 1e6))
+        val got = file.size - startAt
+        Log.i(TAG, "Downloaded ${file.name}: $got bytes in %.1f s (%.2f MB/s)".format(seconds, got / seconds / 1e6))
+    }
+
+    private var relisted: List<CameraFile>? = null
+
+    /** Checks the file is still under its number; if not, reads the card once and looks it up. */
+    override fun relocate(file: CameraFile): CameraFile? {
+        val result = ptp.operation(GET_OBJECT_INFO, file.handle)
+        val info = if (result.ok) PtpData.objectInfo(result.data) else null
+        if (info != null && info.name == file.name) return file
+        Log.i(TAG, "${file.name} has another number now: reading the card again")
+        val all = relisted ?: listFiles { }.also { relisted = it }
+        return all.firstOrNull { it.key == file.key }
     }
 
     /**

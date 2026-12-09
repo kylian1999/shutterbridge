@@ -41,7 +41,11 @@ data class CameraFile(
 
 /** Something files can be copied from: the camera over USB now, Wi-Fi later. */
 interface FileSource {
-    fun download(file: CameraFile, target: ParcelFileDescriptor, cancelled: AtomicBoolean, onProgress: (Long) -> Unit)
+    /** Copies [file] to [target], starting at byte [startAt] (to carry on after reconnecting). */
+    fun download(file: CameraFile, target: ParcelFileDescriptor, cancelled: AtomicBoolean, onProgress: (Long) -> Unit, startAt: Long = 0)
+
+    /** The same file in this session: after reconnecting the camera may number files differently. */
+    fun relocate(file: CameraFile): CameraFile? = file
 }
 
 /**
@@ -155,7 +159,9 @@ class MtpCamera private constructor(
         target: ParcelFileDescriptor,
         cancelled: AtomicBoolean,
         onProgress: (Long) -> Unit,
+        startAt: Long,
     ) {
+        // USB does not reconnect mid-import, so a download always starts at the beginning.
         if (file.size in 1 until MAX_PARTIAL_OFFSET && partialReadWorks != false) {
             val out = FileOutputStream(target.fileDescriptor)
             val buffer = ByteArray(CHUNK)

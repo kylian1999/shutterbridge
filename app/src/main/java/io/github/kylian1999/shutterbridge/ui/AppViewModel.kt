@@ -60,7 +60,7 @@ sealed interface CameraState {
 
 sealed interface ImportState {
     data object Idle : ImportState
-    data class Running(val progress: ImportProgress?, val total: Int, val stopping: Boolean = false) : ImportState
+    data class Running(val progress: ImportProgress?, val total: Int, val stopping: Boolean = false, val reconnecting: Boolean = false) : ImportState
     data class Done(val result: ImportResult) : ImportState
 }
 

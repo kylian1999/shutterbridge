@@ -462,11 +462,18 @@ private fun ImportProgressBar(vm: AppViewModel, s: ImportState.Running) {
         Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(tr(if (s.stopping) R.string.import_stopping else R.string.import_progress_count, done, s.total), fontWeight = FontWeight.SemiBold)
+                    Text(tr(when {
+                        s.stopping -> R.string.import_stopping
+                        s.reconnecting -> R.string.import_reconnecting
+                        else -> R.string.import_progress_count
+                    }, done, s.total), fontWeight = FontWeight.SemiBold)
                     Text(trp(R.plurals.import_to_go, s.total - done), color = Muted, fontSize = 13.sp)
                 }
                 if (s.stopping) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
-                else TextButton(onClick = vm::cancelImport) { Text(tr(R.string.action_stop)) }
+                else if (s.reconnecting) {
+                    CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    TextButton(onClick = vm::cancelImport) { Text(tr(R.string.action_stop)) }
+                } else TextButton(onClick = vm::cancelImport) { Text(tr(R.string.action_stop)) }
             }
             if (p == null) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -482,6 +489,7 @@ private fun ImportProgressBar(vm: AppViewModel, s: ImportState.Running) {
                 Text(tr(R.string.import_bytes, formatBytes(p.bytesDone), formatBytes(p.bytesTotal), speed, left), color = Muted, fontSize = 12.sp)
             }
             Text(tr(R.string.import_background), color = Muted, fontSize = 12.sp)
+            if (CameraSession.wifiShared) Text(tr(R.string.import_tip_other_wifi), color = Muted, fontSize = 12.sp)
         }
     }
 }

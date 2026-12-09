@@ -74,7 +74,7 @@ class ImportService : Service() {
                     when (s) {
                         is ImportState.Running -> {
                             val now = SystemClock.elapsedRealtime()
-                            if (now - lastUpdate >= 1000 || s.stopping) {
+                            if (now - lastUpdate >= 1000 || s.stopping || s.reconnecting) {
                                 lastUpdate = now
                                 manager().notify(NOTIFICATION_ID, progressNotification(s))
                             }
@@ -109,7 +109,11 @@ class ImportService : Service() {
     private fun progressNotification(s: ImportState.Running): Notification {
         val p = s.progress
         val done = p?.index ?: 0
-        val title = if (s.stopping) getString(R.string.import_stopping, done, s.total) else getString(R.string.import_notif_title, done, s.total)
+        val title = when {
+            s.stopping -> getString(R.string.import_stopping, done, s.total)
+            s.reconnecting -> getString(R.string.import_reconnecting, done, s.total)
+            else -> getString(R.string.import_notif_title, done, s.total)
+        }
         val text = if (p == null) getString(R.string.import_starting) else buildString {
             append(resources.getQuantityString(R.plurals.import_to_go, s.total - done, s.total - done))
             if (p.bytesPerSecond > 0) {

@@ -60,6 +60,11 @@ object CameraSession {
     private val thumbs = LruCache<String, ImageBitmap>(400)
 
     @Volatile private var camera: CameraSource? = null
+    /** The camera's Wi-Fi network, kept to connect again on it mid-import. */
+    @Volatile private var wifiNet: WifiLink.Connected? = null
+
+    /** The phone stays on another Wi-Fi network too, which can slow imports down. */
+    val wifiShared: Boolean get() = camera?.viaWifi == true && wifi.alsoOnOtherWifi
     private var connecting = false
     private var cancelFlag = AtomicBoolean(false)
 
@@ -120,7 +125,7 @@ object CameraSession {
             var last: String? = null
             importState.collect { s ->
                 val line = when (s) {
-                    is ImportState.Running -> "import: ${s.progress?.index ?: 0}/${s.total}${if (s.stopping) " stopping" else ""} ${s.progress?.fileName ?: ""}"
+                    is ImportState.Running -> "import: ${s.progress?.index ?: 0}/${s.total}${if (s.stopping) " stopping" else ""}${if (s.reconnecting) " reconnecting" else ""} ${s.progress?.fileName ?: ""}"
                     is ImportState.Done -> "import: done ${s.result.imported} imported, ${s.result.failed.size} failed, cancelled ${s.result.cancelled}"
                     ImportState.Idle -> "import: idle"
                 }
@@ -190,9 +195,7 @@ object CameraSession {
                     _state.value = CameraState.Failed(tr(R.string.err_need_wifi_details), viaWifi = true)
                     return@launch
                 }
-                val link = wifi.connect(s.wifiSsid.trim(), s.wifiPassword.trim()) {
-                    scope.launch { if (camera?.viaWifi == true) disconnect() }
-                }
+                val link = joinWifi()
                 Log.i(TAG, "Camera network up, camera at ${link.cameraAddress}")
                 val cam = withContext(Dispatchers.IO) {
                     // Retry briefly: the camera's server can need a moment after the network is up.
@@ -218,6 +221,54 @@ object CameraSession {
             } finally {
                 connecting = false
             }
+        }
+    }
+
+    private suspend fun joinWifi(): WifiLink.Connected {
+        val s = settings.state.value
+        return wifi.connect(s.wifiSsid.trim(), s.wifiPassword.trim()) {
+            scope.launch {
+                // Mid-import the importer connects again itself; dropping everything would stop it.
+                if (_import.value is ImportState.Running) Log.w(TAG, "Camera Wi-Fi lost during the import")
+                else if (camera?.viaWifi == true) disconnect()
+            }
+        }.also { wifiNet = it }
+    }
+
+    /**
+     * Opens a new session after the camera dropped the connection mid-import: on the same
+     * network if it is still up, otherwise after joining it again. Blocking (import thread).
+     */
+    private fun reconnectForImport(): CameraSource? {
+        val old = camera ?: return null
+        if (!old.viaWifi) return null
+        val flag = cancelFlag
+        fun mark(on: Boolean) { (_import.value as? ImportState.Running)?.let { _import.value = it.copy(reconnecting = on) } }
+        mark(true)
+        runCatching { old.abort() }
+        val connectivity = app.getSystemService(android.net.ConnectivityManager::class.java)
+        try {
+            for (attempt in 1..4) {
+                Thread.sleep(2000L * attempt)
+                if (flag.get() || camera !== old) return null
+                try {
+                    var net = wifiNet
+                    if (net == null || connectivity.getNetworkCapabilities(net.network) == null) {
+                        Log.i(TAG, "Joining the camera's Wi-Fi again")
+                        net = kotlinx.coroutines.runBlocking { joinWifi() }
+                    }
+                    val cam = WifiCamera.open(net.network.socketFactory, net.cameraAddress)
+                    if (flag.get() || camera !== old) { cam.close(); return null }
+                    camera = cam
+                    Log.i(TAG, "Connected to the camera again (attempt $attempt)")
+                    return cam
+                } catch (e: Exception) {
+                    Log.w(TAG, "Connecting again failed (attempt $attempt): ${e.message}")
+                }
+            }
+            return null
+        } finally {
+            mark(false)
         }
     }
 
@@ -344,13 +395,14 @@ object CameraSession {
             val result = withContext(Dispatchers.IO) {
                 val track = if (s.geotag) TrackStore.load(app.filesDir) else null
                 // Oldest first, so the gallery fills up in shooting order.
-                importer.importAll(cam, todo.sortedBy { it.captureTime }, s, track, imported, flag) {
+                importer.importAll(cam, todo.sortedBy { it.captureTime }, s, track, imported, flag,
+                    reconnect = if (cam.viaWifi) ::reconnectForImport else null) {
                     _import.value = ImportState.Running(it, todo.size, stopping = flag.get())
                 }
             }
             Log.i(TAG, "Import done: ${result.imported} imported, ${result.failed.size} failed, cancelled ${result.cancelled}")
             StatusStore.updateNew(app, newFiles().size)
-            if (!cam.alive && camera === cam) connectionLost()
+            camera?.let { if (!it.alive) connectionLost() }
             result.failed.take(3).forEach { Log.w(TAG, "Import failed: $it") }
             _import.value = ImportState.Done(result)
         }

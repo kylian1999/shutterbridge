@@ -69,12 +69,16 @@ class WifiLink(context: Context) {
      * phone stays on another Wi-Fi network at the same time (that shares the radio and can
      * slow transfers down a lot).
      */
+    @Volatile var alsoOnOtherWifi = false
+        private set
+
     private fun logLink(network: Network) {
         runCatching {
             val caps = connectivity.getNetworkCapabilities(network)
             val info = caps?.transportInfo as? android.net.wifi.WifiInfo
             val other = connectivity.allNetworks.filter { it != network }.mapNotNull { connectivity.getNetworkCapabilities(it) }
                 .any { it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) }
+            alsoOnOtherWifi = other
             android.util.Log.i("ShutterBuddy", "Camera Wi-Fi: " + (info?.let {
                 "${it.frequency} MHz, link ${it.linkSpeed} Mbps (rx ${if (android.os.Build.VERSION.SDK_INT >= 29) it.rxLinkSpeedMbps else -1}), RSSI ${it.rssi} dBm"
             } ?: "no details") + if (other) "; phone also on another Wi-Fi network at the same time" else "")
