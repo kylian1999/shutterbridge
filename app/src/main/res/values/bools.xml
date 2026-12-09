@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- CameraPresenceService exists from Android 13 on. -->
+    <bool name="companion_service">false</bool>
+</resources>

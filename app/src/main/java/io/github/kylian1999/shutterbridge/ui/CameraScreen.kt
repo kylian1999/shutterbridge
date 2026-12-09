@@ -130,6 +130,7 @@ private fun ConnectHelp(vm: AppViewModel) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(tr(R.string.import_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        WifiCard(vm)
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
             Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -150,7 +151,6 @@ private fun ConnectHelp(vm: AppViewModel) {
                 }
             }
         }
-        WifiCard(vm)
     }
 }
 
@@ -169,7 +169,15 @@ private fun WifiCard(vm: AppViewModel) {
                 IconBadge(Icons.Outlined.Wifi, Accent)
                 Spacer(Modifier.width(14.dp))
                 Column {
-                    Text(tr(R.string.wifi_title), style = MaterialTheme.typography.titleMedium)
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(tr(R.string.wifi_title), style = MaterialTheme.typography.titleMedium)
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            tr(R.string.import_recommended), color = MaterialTheme.colorScheme.onPrimary, fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Accent).padding(horizontal = 6.dp, vertical = 2.dp),
+                        )
+                    }
                     Text(tr(R.string.wifi_sub), color = Muted, fontSize = 13.sp)
                 }
             }

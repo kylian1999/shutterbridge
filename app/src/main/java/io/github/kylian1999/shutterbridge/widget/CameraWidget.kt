@@ -123,7 +123,7 @@ private fun Wide(context: Context, status: LastStatus, tracking: Boolean, linkTe
             }
             Spacer(GlanceModifier.width(10.dp))
             Column(GlanceModifier.defaultWeight()) {
-                Text(status.model.ifBlank { "Shutterbridge" }, style = TextStyle(color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Bold))
+                Text(status.model.ifBlank { "ShutterBuddy" }, style = TextStyle(color = TextMain, fontSize = 15.sp, fontWeight = FontWeight.Bold))
                 Text(seenText(context, status), style = TextStyle(color = TextMuted, fontSize = 11.sp), maxLines = 1)
             }
             if (shutter) ShutterButton(40)

@@ -28,6 +28,7 @@ class LocationService : Service(), LocationListener {
     private var count = 0
     private var cameraLink: CameraLink? = null
     private var cameraLinkSendsLocation = false
+    private var cameraLinkAddress = ""
     /** True when location could not be used (no "Allow all the time" while started in the background). */
     private var locationBlocked = false
 
@@ -73,13 +74,14 @@ class LocationService : Service(), LocationListener {
         }
         val linkWanted = paired && (cameraHere || s.locationToCamera)
         val sendLocation = s.locationToCamera && locationOk
-        if (!linkWanted || cameraLinkSendsLocation != sendLocation) {
+        if (!linkWanted || cameraLinkSendsLocation != sendLocation || !cameraLinkAddress.equals(s.bleAddress, ignoreCase = true)) {
             cameraLink?.stop()
             cameraLink = null
         }
         if (linkWanted && cameraLink == null) {
             cameraLink = CameraLink(this, s.bleAddress, sendLocation).also { it.start() }
             cameraLinkSendsLocation = sendLocation
+            cameraLinkAddress = s.bleAddress
         }
         locationManager.removeUpdates(this)
         if (locationOk && wantLocation) {
@@ -116,7 +118,7 @@ class LocationService : Service(), LocationListener {
             startForeground(NOTIFICATION_ID, notification(), types)
             true
         } catch (e: Exception) {
-            android.util.Log.w("Shutterbridge", "Foreground start (location=$location) refused: ${e.message}")
+            android.util.Log.w("ShutterBuddy", "Foreground start (location=$location) refused: ${e.message}")
             false
         }
     }
@@ -245,7 +247,7 @@ class LocationService : Service(), LocationListener {
             if (!present && !_active.value) { cameraHere = false; return }
             val intent = Intent(context, LocationService::class.java).setAction(if (present) ACTION_CAMERA_ON else ACTION_CAMERA_OFF)
             runCatching { context.startForegroundService(intent) }
-                .onFailure { android.util.Log.w("Shutterbridge", "Could not start for the camera: ${it.message}") }
+                .onFailure { android.util.Log.w("ShutterBuddy", "Could not start for the camera: ${it.message}") }
         }
     }
 }

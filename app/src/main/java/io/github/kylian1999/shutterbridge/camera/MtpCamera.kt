@@ -215,7 +215,7 @@ class MtpCamera private constructor(
 
     companion object {
         const val SONY_VENDOR_ID = 0x054C
-        private const val TAG = "Shutterbridge"
+        private const val TAG = "ShutterBuddy"
         private const val OPEN_ATTEMPTS = 3
         private const val ROOT = -1 // 0xFFFFFFFF
         private const val MAX_DEPTH = 6

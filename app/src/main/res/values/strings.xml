@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name" translatable="false">Shutterbridge</string>
+    <string name="app_name" translatable="false">ShutterBuddy</string>
     <string name="action_cancel" formatted="false">Cancel</string>
     <string name="action_clear" formatted="false">Clear</string>
     <string name="action_connect" formatted="false">Connect</string>
@@ -198,7 +198,7 @@
     <string name="selected" formatted="false">Selected</string>
     <string name="selection_clear" formatted="false">Clear selection</string>
     <string name="settings_about" formatted="false">About</string>
-    <string name="settings_about_text">Shutterbridge %1$s · import over USB and Wi-Fi, remote control with live view, location over Bluetooth</string>
+    <string name="settings_about_text">ShutterBuddy %1$s · import over USB and Wi-Fi, remote control with live view, location over Bluetooth</string>
     <string name="settings_clock" formatted="false">Camera clock correction</string>
     <string name="settings_clock_reset" formatted="false">Back to 0</string>
     <string name="settings_clock_sub" formatted="false">If the camera runs slow, add minutes. If it runs fast, subtract them. You don\'t need to correct the time zone: it follows your location on the route, and without a route your phone\'s time zone is used.</string>
@@ -230,9 +230,9 @@
     <string name="usb_permission_again" formatted="false">Ask again</string>
     <string name="usb_step1" formatted="false">On the camera: MENU → Network → USB Connection → MTP. (On some firmware it is under Setup → USB.)</string>
     <string name="usb_step2" formatted="false">Connect the camera to your phone with a USB-C cable and switch the camera on.</string>
-    <string name="usb_step3" formatted="false">Choose \"Shutterbridge\" when Android asks which app to open. Tick \"Always\" and the app opens by itself from then on.</string>
-    <string name="usb_sub" formatted="false">Fast and reliable, also for large 4K videos</string>
-    <string name="usb_title" formatted="false">Connect your camera over USB</string>
+    <string name="usb_step3" formatted="false">Choose \"ShutterBuddy\" when Android asks which app to open. Tick \"Always\" and the app opens by itself from then on.</string>
+    <string name="usb_sub" formatted="false">Faster for large 4K videos</string>
+    <string name="usb_title" formatted="false">Or with a USB cable</string>
     <string name="via_wifi" formatted="false">Wi-Fi</string>
     <string name="w_connected" formatted="false">Connected</string>
     <string name="w_free" formatted="false">Free</string>
@@ -270,10 +270,10 @@
     <string name="wifi_step2" formatted="false">Pick a few images and confirm. The camera now shows a network name and password.</string>
     <string name="wifi_step3_connect">Tap Connect. Network: %1$s</string>
     <string name="wifi_step3_enter" formatted="false">Enter them here once; the app remembers them.</string>
-    <string name="wifi_sub" formatted="false">No cable; slower than USB</string>
-    <string name="wifi_title" formatted="false">Or over Wi-Fi</string>
+    <string name="wifi_sub" formatted="false">No cable needed, straight from the camera</string>
+    <string name="wifi_title" formatted="false">Wireless over Wi-Fi</string>
     <string name="yesterday" formatted="false">Yesterday</string>
-    <string name="err_wifi_protocol_unsupported">This camera doesn\'t offer the Wi-Fi protocol Shutterbridge uses (yet). Please share a camera report from Settings so support can be added.</string>
+    <string name="err_wifi_protocol_unsupported">This camera doesn\'t offer the Wi-Fi protocol ShutterBuddy uses (yet). Please share a camera report from Settings so support can be added.</string>
     <string name="settings_compat">Camera support</string>
     <string name="settings_report">Share camera report</string>
     <string name="settings_report_sub">What your camera supports, for adding support for more cameras. No serial numbers, addresses or passwords.</string>
@@ -284,11 +284,11 @@
     <string name="notif_camera_on">Connected to your camera</string>
     <string name="auto_unsupported">Starting automatically when the camera turns on needs Android 13 or newer. Use the route switch instead.</string>
     <string name="auto_title">Start when the camera turns on</string>
-    <string name="auto_setup_sub">Android starts Shutterbridge in the background when your camera turns on, and stops it when the camera turns off. The camera must be on to set this up.</string>
+    <string name="auto_setup_sub">Android starts ShutterBuddy in the background when your camera turns on, and stops it when the camera turns off. The camera must be on to set this up.</string>
     <string name="auto_setup">Set up</string>
     <string name="auto_failed">Did not work. Is the camera on and nearby? Try again.</string>
     <string name="auto_sub">Location and the Bluetooth remote run only while the camera is on</string>
-    <string name="auto_bg_location">To send the location when the camera started the app, Android needs location set to \"Allow all the time\" for Shutterbridge.</string>
+    <string name="auto_bg_location">To send the location when the camera started the app, Android needs location set to \"Allow all the time\" for ShutterBuddy.</string>
     <string name="auto_bg_location_allow">Allow all the time</string>
     <string name="ble_remote_title">Bluetooth remote</string>
     <string name="ble_remote_pair_first">Pair your camera under Location first</string>
@@ -299,4 +299,73 @@
     <string name="ble_remote_hint">Nothing happens? On the camera: MENU → Network → Bluetooth Rmt Ctrl: On.</string>
     <string name="err_need_wifi_details">No Wi-Fi details yet. Start Send to Smartphone or Smartphone Connect on the camera and try again, or enter the network name and password under Import → Wi-Fi.</string>
     <string name="wifi_step3_bluetooth">Tap Connect. The app gets the network name and password from the camera over Bluetooth.</string>
+
+    <!-- Your cameras -->
+    <string name="settings_cameras">Your cameras</string>
+    <string name="settings_cameras_sub">%1$d saved · active: %2$s</string>
+    <string name="settings_cameras_none">Add a camera to get started</string>
+    <string name="cameras_intro">ShutterBuddy remembers every camera you connect. The active camera is the one the app reaches over Bluetooth and Wi-Fi. With \"Start when the camera turns on\" set up, a saved camera that turns on becomes active by itself.</string>
+    <string name="cameras_active">Active</string>
+    <string name="cameras_use">Use</string>
+    <string name="cameras_add">Add camera</string>
+    <string name="cameras_add_hint">A camera you connect over USB or Wi-Fi is added by itself. You can also add one here, then pair it under Location or enter its Wi-Fi details under Import.</string>
+    <string name="cameras_never">Not connected yet</string>
+    <string name="cameras_rename">Rename</string>
+    <string name="cameras_remove">Remove</string>
+    <string name="cameras_remove_title">Remove %1$s?</string>
+    <string name="cameras_remove_text">The app forgets this camera\'s Bluetooth pairing and Wi-Fi details. Imported photos and videos stay on your phone.</string>
+    <string name="cameras_name">Name</string>
+    <string name="cameras_name_hint">For example: vlog camera</string>
+    <string name="cameras_paired">Bluetooth</string>
+    <string name="cameras_wifi">Wi-Fi</string>
+    <string name="cameras_switch">Switch camera</string>
+    <string name="cameras_manage">Manage cameras</string>
+    <string name="action_save">Save</string>
+    <string name="action_open">Open</string>
+
+    <!-- Connection lamp -->
+    <string name="lamp_connected">Connected</string>
+    <string name="lamp_connecting">Connecting…</string>
+    <string name="lamp_offline">Not connected</string>
+    <string name="lamp_via_usb">over USB</string>
+    <string name="lamp_via_wifi">over Wi-Fi</string>
+    <string name="lamp_via_live">remote control</string>
+    <string name="lamp_via_bluetooth">over Bluetooth</string>
+
+    <!-- Camera report -->
+    <string name="report_title">Camera report</string>
+    <string name="report_why">ShutterBuddy has only been tested with the ZV-E10. A report from your camera shows which functions it offers, so support for it can be checked and added. It takes a few minutes.</string>
+    <string name="report_step1_title">Connect your camera</string>
+    <string name="report_step1">Connect once in every way you use: USB, Wi-Fi import, remote control and Bluetooth. Every connection adds to the report.</string>
+    <string name="report_step2_title">Check the report</string>
+    <string name="report_step2">See exactly what will be shared before you send it.</string>
+    <string name="report_step3_title">Send it on GitHub</string>
+    <string name="report_step3">The button copies the report and opens a form on GitHub. Tick what works, paste the report under \"Camera report\" if it isn\'t filled in yet, and tap Submit. You need a free GitHub account.</string>
+    <string name="report_open_github">Open the form on GitHub</string>
+    <string name="report_copied">Report copied. Paste it in the form under \"Camera report\".</string>
+    <string name="report_copied_filled">Report copied and filled in on the form.</string>
+    <string name="report_other">Share another way</string>
+    <string name="report_other_sub">No GitHub account? Share the text with any app, for example by mailing it to yourself, and post it later.</string>
+    <string name="report_show">Show report</string>
+    <string name="report_hide">Hide report</string>
+    <string name="report_privacy">In the report: camera model and firmware, supported functions and settings, Android version and phone model. Not in the report: serial numbers, Bluetooth addresses, network names, passwords, photos or locations.</string>
+    <string name="report_channel_usb">USB</string>
+    <string name="report_channel_wifi_import">Wi-Fi import</string>
+    <string name="report_channel_wifi_remote">Remote control</string>
+    <string name="report_channel_bluetooth">Bluetooth</string>
+    <string name="report_open_page">Explains what to do and where to send it</string>
+
+    <!-- About and credits -->
+    <string name="settings_credits">About and credits</string>
+    <string name="settings_credits_sub">Version %1$s · map data © OpenStreetMap contributors</string>
+    <string name="credits_intro">ShutterBuddy is free and open source (MIT license). It has no account, no ads and no analytics. It is not affiliated with or endorsed by Sony.</string>
+    <string name="credits_version">Version %1$s</string>
+    <string name="credits_data">Map data</string>
+    <string name="credits_osm">Map data © OpenStreetMap contributors, available under the Open Database License (ODbL). Map tiles are served by the OpenStreetMap Foundation.</string>
+    <string name="credits_osm_link">openstreetmap.org/copyright</string>
+    <string name="credits_libs">Open-source software</string>
+    <string name="credits_source">Source code and issues</string>
+    <string name="credits_trademark">Sony, Alpha and the camera model names are trademarks of Sony Group Corporation.</string>
+    <string name="map_attribution" translatable="false">© OpenStreetMap contributors</string>
+    <string name="import_recommended">Recommended</string>
 </resources>

@@ -124,7 +124,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         findCamera()
         refreshTrackCount()
         // After an update Android forgets what to watch; ask again.
-        CameraPresence.observe(app, settings.state.value.bleAddress)
+        CameraPresence.observeAll(app)
         // The route does not start by itself on opening the app: only the switch starts it.
         if (settings.state.value.tracking && !LocationService.running.value) {
             settings.update { it.copy(tracking = false) }
@@ -207,7 +207,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 val link = wifi.connect(s.wifiSsid.trim(), s.wifiPassword.trim()) {
                     viewModelScope.launch { if (camera?.viaWifi == true) disconnect() }
                 }
-                android.util.Log.i("Shutterbridge", "Camera network up, camera at ${link.cameraAddress}")
+                android.util.Log.i("ShutterBuddy", "Camera network up, camera at ${link.cameraAddress}")
                 val cam = withContext(cameraThread) {
                     // Retry briefly: the camera's server can need a moment after the network is up.
                     var last: Exception? = null
@@ -215,7 +215,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                         try {
                             return@withContext WifiCamera.open(link.network.socketFactory, link.cameraAddress)
                         } catch (e: Exception) {
-                            android.util.Log.w("Shutterbridge", "Wi-Fi camera open failed (attempt ${attempt + 1})", e)
+                            android.util.Log.w("ShutterBuddy", "Wi-Fi camera open failed (attempt ${attempt + 1})", e)
                             last = e
                             Thread.sleep(1000L * (attempt + 1))
                         }
@@ -225,7 +225,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
                 camera = cam
                 loadFiles(cam)
             } catch (e: Exception) {
-                android.util.Log.w("Shutterbridge", "Wi-Fi connect failed", e)
+                android.util.Log.w("ShutterBuddy", "Wi-Fi connect failed", e)
                 wifi.release()
                 _camera.value = CameraState.Failed(e.message ?: tr(R.string.err_connect_wifi), viaWifi = true)
             }
@@ -390,6 +390,48 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         settings.update { it.copy(bleAddress = "", bleName = "", locationToCamera = false) }
         pairing.reset()
         if (LocationService.active.value) LocationService.start(getApplication())
+    }
+
+    // ---------- Your cameras ----------
+
+    val cameras = io.github.kylian1999.shutterbridge.data.CameraStore.state(app)
+
+    /** Switches to another saved camera: its Bluetooth link and Wi-Fi details take over. */
+    fun selectCamera(id: String) {
+        val app = getApplication<Application>()
+        if (io.github.kylian1999.shutterbridge.data.CameraStore.current(app).activeId == id) return
+        if (camera?.viaWifi == true) disconnectWifi()
+        io.github.kylian1999.shutterbridge.data.CameraStore.activate(app, id)
+        afterCameraChange()
+    }
+
+    /** Adds a new, empty camera and makes it the active one, ready to pair or set up Wi-Fi. */
+    fun addCamera() {
+        val app = getApplication<Application>()
+        if (camera?.viaWifi == true) disconnectWifi()
+        io.github.kylian1999.shutterbridge.data.CameraStore.add(app)
+        afterCameraChange()
+    }
+
+    fun renameCamera(id: String, name: String) =
+        io.github.kylian1999.shutterbridge.data.CameraStore.rename(getApplication(), id, name)
+
+    fun removeCamera(id: String) {
+        val app = getApplication<Application>()
+        val store = io.github.kylian1999.shutterbridge.data.CameraStore
+        store.current(app).cameras.firstOrNull { it.id == id }?.bleAddress?.let { CameraPresence.remove(app, it) }
+        val wasActive = store.current(app).activeId == id
+        if (wasActive && camera?.viaWifi == true) disconnectWifi()
+        store.remove(app, id)
+        if (wasActive) afterCameraChange()
+    }
+
+    private fun afterCameraChange() {
+        val app = getApplication<Application>()
+        pairing.reset()
+        CameraPresence.observeAll(app)
+        if (LocationService.active.value) LocationService.start(app)
+        loadOverview()
     }
 
     fun loadOverview() {

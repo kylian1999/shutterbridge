@@ -50,5 +50,19 @@ object StatusStore {
         e.apply()
         _state.value = load(context)
         Widgets.update(context)
+        CameraStore.seen(context, model, via, battery, free, capacity)
+    }
+
+    /** Shows another camera's last status, e.g. after switching cameras. */
+    fun show(context: Context, s: LastStatus) {
+        val e = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().clear()
+        e.putString("model", s.model).putString("via", s.via).putLong("time", s.time)
+        s.battery?.let { e.putInt("battery", it) }
+        s.freeBytes?.let { e.putLong("free", it) }
+        s.capacityBytes?.let { e.putLong("capacity", it) }
+        s.shotsLeft?.let { e.putLong("shots", it) }
+        e.apply()
+        _state.value = s
+        Widgets.update(context)
     }
 }
