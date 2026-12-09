@@ -1,0 +1,4 @@
+- Wifi-import gaat door als de camera de verbinding verbreekt, ook vaak achter elkaar in één lange video, en verbindt sneller opnieuw
+- Wifi-downloads vragen de camera om grotere stukken (iets sneller)
+- Tip bij een grote wifi-import: via USB gaat het ongeveer 20 keer zo snel
+- Meer details in het log over de wifi-verbinding tijdens een import

@@ -124,7 +124,10 @@ class Importer(context: Context) {
     private fun download(source: Source, file: CameraFile, fd: android.os.ParcelFileDescriptor, cancelled: AtomicBoolean, onBytes: (Long) -> Unit) {
         var target = if (source.reconnected) source.camera.relocate(file) ?: throw IOException(tr(R.string.err_file_gone, file.name)) else file
         var got = 0L
+        // Tries since the last real progress: a long video may drop many times and still get
+        // there, as long as each new connection brings in data.
         var tries = 0
+        var gotAtLastTry = 0L
         while (true) {
             try {
                 source.camera.download(target, fd, cancelled, { b -> got = b; onBytes(b) }, got)
@@ -133,7 +136,9 @@ class Importer(context: Context) {
                 val reconnect = source.reconnect
                 val lost = e is java.net.SocketException || e is java.net.SocketTimeoutException ||
                     (source.camera as? io.github.kylian1999.shutterbridge.camera.CameraSource)?.alive == false
-                if (cancelled.get() || reconnect == null || !lost || ++tries > 3) throw e
+                if (got - gotAtLastTry >= PROGRESS_RESETS_TRIES) tries = 0
+                gotAtLastTry = got
+                if (cancelled.get() || reconnect == null || !lost || ++tries > MAX_TRIES_WITHOUT_PROGRESS) throw e
                 android.util.Log.w("ShutterBuddy", "Connection lost during ${file.name} at $got bytes (${e.message}); connecting again")
                 source.camera = reconnect() ?: throw e
                 source.reconnected = true
@@ -329,6 +334,9 @@ class Importer(context: Context) {
     }
 
     companion object {
+        /** A new connection that brought in this much counts as progress: the tries start over. */
+        private const val PROGRESS_RESETS_TRIES = 4L * 1024 * 1024
+        private const val MAX_TRIES_WITHOUT_PROGRESS = 4
         private val EXIF_DATE: DateTimeFormatter = DateTimeFormatter.ofPattern("yyyy:MM:dd HH:mm:ss")
         /** A folder name from the camera's model, e.g. "ZV-E10" or "ILCE-7M3". */
         fun folderName(model: String): String =

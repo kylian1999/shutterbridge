@@ -73,7 +73,7 @@ class WifiCamera private constructor(private val ptp: PtpIp) : CameraSource {
     override fun listFiles(onProgress: (Int) -> Unit): List<CameraFile> {
         val files = ArrayList<CameraFile>()
         val queue = ArrayDeque<Pair<Int, Int>>()
-        handles(ROOT).forEach { queue.add(it to 0) }
+        handles(ROOT).forEach { queue.add(it to 0); parents[it] = ROOT }
         var seen = 0
         while (queue.isNotEmpty()) {
             val (handle, depth) = queue.removeFirst()
@@ -82,7 +82,7 @@ class WifiCamera private constructor(private val ptp: PtpIp) : CameraSource {
             val info = PtpData.objectInfo(result.data) ?: continue
             onProgress(++seen)
             if (info.format == FORMAT_ASSOCIATION) {
-                if (depth < 6) handles(handle).forEach { queue.add(it to depth + 1) }
+                if (depth < 6) handles(handle).forEach { queue.add(it to depth + 1); parents[it] = handle }
                 continue
             }
             val kind = mediaKind(info.name) ?: continue
@@ -121,31 +121,67 @@ class WifiCamera private constructor(private val ptp: PtpIp) : CameraSource {
                 onProgress(offset)
             }
         }
+        val chunk = CHUNK
         val started = SystemClock.elapsedRealtime()
-        while (offset < file.size) {
-            if (cancelled.get()) throw CancellationException()
-            val want = min(CHUNK, file.size - offset).toInt()
-            val before = offset
-            val result = ptp.operation(
-                GET_PARTIAL_LARGE_OBJECT, file.handle, offset.toInt(), (offset ushr 32).toInt(), want,
-                sink = counting,
-            )
-            if (!result.ok || offset == before) throw IOException(tr(R.string.err_transfer_failed, file.name))
+        ptp.readTimeoutMs = DOWNLOAD_READ_TIMEOUT_MS
+        try {
+            while (offset < file.size) {
+                if (cancelled.get()) throw CancellationException()
+                val want = min(chunk, file.size - offset).toInt()
+                val before = offset
+                val result = ptp.operation(
+                    GET_PARTIAL_LARGE_OBJECT, file.handle, offset.toInt(), (offset ushr 32).toInt(), want,
+                    sink = counting,
+                )
+                if (!result.ok || offset == before) throw IOException(tr(R.string.err_transfer_failed, file.name))
+            }
+        } finally {
+            ptp.readTimeoutMs = PtpIp.DEFAULT_READ_TIMEOUT_MS
         }
         out.flush()
         val seconds = (SystemClock.elapsedRealtime() - started) / 1000.0
         val got = file.size - startAt
-        Log.i(TAG, "Downloaded ${file.name}: $got bytes in %.1f s (%.2f MB/s)".format(seconds, got / seconds / 1e6))
+        Log.i(TAG, "Downloaded ${file.name}: $got bytes in %.1f s (%.2f MB/s), parts of %d MB".format(
+            seconds, got / seconds / 1e6, chunk / (1024 * 1024)))
     }
 
     private var relisted: List<CameraFile>? = null
 
+    /** Lists the folders from the root down to [handle]'s folder, then describes the file. */
+    private fun openFolders(handle: Int): PtpData.ObjectInfo? {
+        val chain = ArrayList<Int>()
+        var parent = parents[handle] ?: return null
+        while (parent != ROOT && chain.size < 8) {
+            chain += parent
+            parent = parents[parent] ?: return null
+        }
+        handles(ROOT)
+        chain.asReversed().forEach { handles(it) }
+        val result = ptp.operation(GET_OBJECT_INFO, handle)
+        return (if (result.ok) PtpData.objectInfo(result.data) else null).also {
+            Log.i(TAG, "Listed ${chain.size} folders above the file; camera now says ${it?.name}")
+        }
+    }
+
+    private fun sameFile(info: PtpData.ObjectInfo, file: CameraFile): Boolean {
+        val sizeMatches = info.size == file.size || (info.size == 0xFFFFFFFFL && file.size >= 0xFFFFFFFFL)
+        return sizeMatches && PtpData.parseDate(info.captureDate ?: info.modificationDate) == file.captureTime
+    }
+
     /** Checks the file is still under its number; if not, reads the card once and looks it up. */
     override fun relocate(file: CameraFile): CameraFile? {
         val result = ptp.operation(GET_OBJECT_INFO, file.handle)
-        val info = if (result.ok) PtpData.objectInfo(result.data) else null
-        if (info != null && info.name == file.name) return file
-        Log.i(TAG, "${file.name} has another number now: reading the card again")
+        var info = if (result.ok) PtpData.objectInfo(result.data) else null
+        if (info == null || info.name.isEmpty()) {
+            // Right after connecting, the camera describes a file only once its folder has been
+            // listed. List just the folders above it rather than the whole card.
+            info = openFolders(file.handle)
+        }
+        // Same file under the same number: same name, or (if the name reads differently) the
+        // same size and date. Sony keeps numbers across sessions, so this is the usual case.
+        if (info != null && (info.name.equals(file.name, ignoreCase = true) || sameFile(info, file))) return file
+        Log.i(TAG, "${file.name} not found under its number (camera says ${info?.name}, ${info?.size} bytes, " +
+            "answer %04X): reading the card again".format(result.code))
         val all = relisted ?: listFiles { }.also { relisted = it }
         return all.firstOrNull { it.key == file.key }
     }
@@ -181,6 +217,10 @@ class WifiCamera private constructor(private val ptp: PtpIp) : CameraSource {
 
     companion object {
         private const val TAG = "ShutterBuddy"
+        /** Each object's folder, from the last card listing: object numbers stay the same across connections. */
+        private val parents = java.util.concurrent.ConcurrentHashMap<Int, Int>()
+        /** A healthy camera pauses up to ~13 s per 8 MB part; past this it has stopped sending. */
+        private const val DOWNLOAD_READ_TIMEOUT_MS = 20_000
         private const val GET_DEVICE_INFO = 0x1001
         private const val GET_STORAGE_IDS = 0x1004
         private const val GET_OBJECT_HANDLES = 0x1007
@@ -201,7 +241,11 @@ class WifiCamera private constructor(private val ptp: PtpIp) : CameraSource {
         private const val FORMAT_ASSOCIATION = 0x3001
         private const val ROOT = -1
         /** Bigger pieces mean fewer requests: the camera takes a moment to start each one. */
-        private const val CHUNK = 8L * 1024 * 1024
+        /**
+         * Part size per request. Tried 1, 4, 8 and 16 MB on 12 RAW files (Dec 2026): the camera's
+         * own pauses swamp the difference; 16 MB came out a little ahead (1.6 vs 1.0-1.4 MB/s).
+         */
+        private const val CHUNK = 16L * 1024 * 1024
 
         fun open(factory: SocketFactory, host: String): WifiCamera {
             val ptp = PtpIp.connect(factory, host, "ShutterBuddy")

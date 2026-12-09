@@ -34,6 +34,7 @@ import io.github.kylian1999.shutterbridge.transfer.ImportService
 import io.github.kylian1999.shutterbridge.transfer.Importer
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -390,6 +391,7 @@ object CameraSession {
         val flag = cancelFlag
         _import.value = ImportState.Running(null, todo.size)
         ImportService.start(app)
+        val linkLog = if (cam.viaWifi) scope.launch(Dispatchers.IO) { logImportLink() } else null
         scope.launch {
             val s = settings.state.value
             val result = withContext(Dispatchers.IO) {
@@ -400,11 +402,36 @@ object CameraSession {
                     _import.value = ImportState.Running(it, todo.size, stopping = flag.get())
                 }
             }
+            linkLog?.cancel()
             Log.i(TAG, "Import done: ${result.imported} imported, ${result.failed.size} failed, cancelled ${result.cancelled}")
             StatusStore.updateNew(app, newFiles().size)
             camera?.let { if (!it.alive) connectionLost() }
             result.failed.take(3).forEach { Log.w(TAG, "Import failed: $it") }
             _import.value = ImportState.Done(result)
+        }
+    }
+
+    /**
+     * During a Wi-Fi import, every 30 s: speed over those 30 s next to the link's signal and
+     * rates, and whether Bluetooth is on, to see what slows the camera down.
+     */
+    private suspend fun logImportLink() {
+        var lastBytes = -1L
+        var lastFile = ""
+        while (true) {
+            delay(30_000)
+            val running = _import.value as? ImportState.Running ?: return
+            val p = running.progress
+            val bytes = p?.bytesDone ?: 0L
+            val speed = if (lastBytes >= 0 && bytes >= lastBytes) "%.2f MB/s".format((bytes - lastBytes) / 30.0 / 1e6) else "-"
+            lastBytes = bytes
+            val bt = runCatching {
+                app.getSystemService(android.bluetooth.BluetoothManager::class.java)?.adapter?.isEnabled
+            }.getOrNull()
+            val link = wifiNet?.let { wifi.linkNow(it.network) } ?: "no camera Wi-Fi"
+            val file = p?.fileName.orEmpty().takeIf { it != lastFile }?.also { lastFile = it }?.let { ", now $it" } ?: ""
+            Log.i(TAG, "Import link: last 30 s $speed${if (running.reconnecting) " (reconnecting)" else ""}; " +
+                "$link; phone Bluetooth ${when (bt) { true -> "on"; false -> "off"; null -> "?" }}$file")
         }
     }
 

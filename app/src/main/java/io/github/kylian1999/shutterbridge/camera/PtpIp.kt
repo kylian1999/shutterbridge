@@ -54,6 +54,14 @@ class PtpIp private constructor(
         }
     }
 
+    /**
+     * How long a request may wait for the next bytes from the camera. Downloads use a shorter
+     * wait: a camera that goes quiet mid-file rarely recovers, and reconnecting is quicker.
+     */
+    var readTimeoutMs: Int
+        get() = command.soTimeout
+        set(value) { runCatching { command.soTimeout = value } }
+
     /** For diagnostics: called on the event thread for every event packet. */
     @Volatile var onEvent: ((Int, ByteArray) -> Unit)? = null
 
@@ -180,6 +188,7 @@ class PtpIp private constructor(
         const val PORT = 15740
         const val RESPONSE_OK = 0x2001
         const val CLOSE_SESSION = 0x1003
+        const val DEFAULT_READ_TIMEOUT_MS = 45_000
 
         private const val INIT_COMMAND_REQUEST = 1
         private const val INIT_COMMAND_ACK = 2
@@ -241,7 +250,7 @@ class PtpIp private constructor(
                 receiveBufferSize = 4 * 1024 * 1024
                 connect(InetSocketAddress(host, port), timeoutMs)
                 // A stalled camera ends a request after this, instead of hanging the import.
-                soTimeout = 45_000
+                soTimeout = DEFAULT_READ_TIMEOUT_MS
             }
 
         private fun packet(type: Int, payload: ByteArray): ByteArray =

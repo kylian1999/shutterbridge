@@ -1,0 +1,4 @@
+- Wi-Fi import carries on after the camera drops the connection, also many times in one long video, and reconnects faster
+- Wi-Fi downloads ask the camera for bigger parts (a little faster)
+- Tip during a large Wi-Fi import: USB is about 20 times faster
+- More detail in the log about the Wi-Fi link during an import

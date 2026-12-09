@@ -161,6 +161,18 @@ class MtpCamera private constructor(
         onProgress: (Long) -> Unit,
         startAt: Long,
     ) {
+        val started = android.os.SystemClock.elapsedRealtime()
+        downloadNow(file, target, cancelled, onProgress)
+        val seconds = (android.os.SystemClock.elapsedRealtime() - started) / 1000.0
+        Log.i(TAG, "Downloaded ${file.name} over USB: ${file.size} bytes in %.1f s (%.2f MB/s)".format(seconds, file.size / seconds / 1e6))
+    }
+
+    private fun downloadNow(
+        file: CameraFile,
+        target: ParcelFileDescriptor,
+        cancelled: AtomicBoolean,
+        onProgress: (Long) -> Unit,
+    ) {
         // USB does not reconnect mid-import, so a download always starts at the beginning.
         if (file.size in 1 until MAX_PARTIAL_OFFSET && partialReadWorks != false) {
             val out = FileOutputStream(target.fileDescriptor)
