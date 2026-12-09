@@ -1,0 +1,1 @@
+- Knoppen voor foto en film in een melding zolang de camera via Bluetooth verbonden is; ze verschijnen ook op een gekoppeld horloge (Wear OS, Galaxy Watch)

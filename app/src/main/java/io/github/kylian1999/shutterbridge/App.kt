@@ -9,6 +9,7 @@ class App : Application() {
         super.onCreate()
         instance = this
         io.github.kylian1999.shutterbridge.data.DiagLog.init(this)
+        io.github.kylian1999.shutterbridge.geo.RemoteNotification.follow(this)
     }
 
     companion object {
