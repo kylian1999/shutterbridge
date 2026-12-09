@@ -484,4 +484,19 @@
     <string name="hv_battery_small">batterij</string>
     <string name="hv_photos_fit_small">foto\'s passen</string>
     <string name="hv_new_small">nieuw op kaart</string>
+    <string name="update_section">Updates</string>
+    <string name="update_auto">Zoeken naar nieuwe versies</string>
+    <string name="update_auto_sub">Bij het openen kijkt de app hooguit één keer per dag op GitHub naar de nieuwste versie. Er wordt verder niets verstuurd.</string>
+    <string name="update_now">Nu controleren</string>
+    <string name="update_check">Controleren</string>
+    <string name="update_checking">Bezig…</string>
+    <string name="update_installed">Geïnstalleerd: %1$s</string>
+    <string name="update_up_to_date">Je hebt de nieuwste versie (%1$s)</string>
+    <string name="update_found">Versie %1$s is beschikbaar</string>
+    <string name="update_failed">GitHub is niet bereikbaar. Controleer je internetverbinding.</string>
+    <string name="update_title">ShutterBuddy %1$s is beschikbaar</string>
+    <string name="update_download">Downloaden</string>
+    <string name="update_later">Later</string>
+    <string name="update_skip">Deze overslaan</string>
+    <string name="update_no_notes">Er staat een nieuwe versie klaar.</string>
 </resources>

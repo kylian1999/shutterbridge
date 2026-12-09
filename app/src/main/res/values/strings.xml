@@ -486,4 +486,19 @@
     <string name="hv_battery_small">battery</string>
     <string name="hv_photos_fit_small">photos fit</string>
     <string name="hv_new_small">new on card</string>
+    <string name="update_section">Updates</string>
+    <string name="update_auto">Check for new versions</string>
+    <string name="update_auto_sub">When you open the app, at most once a day, it asks GitHub for the latest release. Nothing else is sent.</string>
+    <string name="update_now">Check now</string>
+    <string name="update_check">Check</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_installed">Installed: %1$s</string>
+    <string name="update_up_to_date">You have the latest version (%1$s)</string>
+    <string name="update_found">Version %1$s is available</string>
+    <string name="update_failed">Could not reach GitHub. Check your internet connection.</string>
+    <string name="update_title">ShutterBuddy %1$s is available</string>
+    <string name="update_download">Download</string>
+    <string name="update_later">Later</string>
+    <string name="update_skip">Skip this version</string>
+    <string name="update_no_notes">A new version is ready to download.</string>
 </resources>

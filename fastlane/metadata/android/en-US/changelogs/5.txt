@@ -1,0 +1,1 @@
+- Checks GitHub for a new version when you open the app (at most once a day; can be switched off in Settings)
