@@ -206,6 +206,7 @@ fun SettingsScreen(vm: AppViewModel, onOpenLocation: () -> Unit) {
         SettingsPage.ADD_CAMERA -> return AddCameraPage(vm) { page = SettingsPage.CAMERAS }
         SettingsPage.REPORT -> return ReportPage { page = SettingsPage.MAIN }
         SettingsPage.CREDITS -> return CreditsPage { page = SettingsPage.MAIN }
+        SettingsPage.THEME -> return ThemePage(vm) { page = SettingsPage.MAIN }
         SettingsPage.MAIN -> Unit
     }
     val s by vm.settings.state.collectAsStateWithLifecycle()
@@ -223,6 +224,10 @@ fun SettingsScreen(vm: AppViewModel, onOpenLocation: () -> Unit) {
                 tr(R.string.settings_cameras),
                 cameras.active?.let { tr(R.string.settings_cameras_sub, cameras.cameras.size, it.label) } ?: tr(R.string.settings_cameras_none),
             ) { page = SettingsPage.CAMERAS }
+        }
+
+        Section(tr(R.string.settings_look)) {
+            NavRow(tr(R.string.theme_title), tr(ThemeId.of(s.theme).title)) { page = SettingsPage.THEME }
         }
 
         Section(tr(R.string.tab_location)) {
@@ -319,7 +324,7 @@ fun SettingsScreen(vm: AppViewModel, onOpenLocation: () -> Unit) {
     )
 }
 
-private enum class SettingsPage { MAIN, CAMERAS, ADD_CAMERA, REPORT, CREDITS }
+private enum class SettingsPage { MAIN, CAMERAS, ADD_CAMERA, REPORT, CREDITS, THEME }
 
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {

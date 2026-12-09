@@ -34,6 +34,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,7 +59,17 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         handleUsbIntent(intent)
         setContent {
-            AppTheme {
+            val prefs by vm.settings.state.collectAsStateWithLifecycle()
+            val theme = remember(prefs.theme, prefs.accent) {
+                io.github.kylian1999.shutterbridge.ui.sbTheme(io.github.kylian1999.shutterbridge.ui.ThemeId.of(prefs.theme), prefs.accent)
+            }
+            // Light themes need dark status bar icons.
+            LaunchedEffect(theme.id.dark) {
+                val clear = android.graphics.Color.TRANSPARENT
+                val style = if (theme.id.dark) androidx.activity.SystemBarStyle.dark(clear) else androidx.activity.SystemBarStyle.light(clear, clear)
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
+            AppTheme(theme) {
                 var tab by rememberSaveable { mutableIntStateOf(TAB_HOME) }
                 // A camera plugged in over USB opens the import screen.
                 val cameraState by vm.cameraState.collectAsStateWithLifecycle()

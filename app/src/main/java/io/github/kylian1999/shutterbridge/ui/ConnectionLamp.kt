@@ -32,8 +32,9 @@ import io.github.kylian1999.shutterbridge.R
 import io.github.kylian1999.shutterbridge.geo.LinkState
 import io.github.kylian1999.shutterbridge.tr
 
-val LampGreen = Color(0xFF3DDC84)
-val LampRed = Color(0xFFFF453A)
+val LampGreen: Color @Composable @androidx.compose.runtime.ReadOnlyComposable get() =
+    if (LocalSb.current.id == ThemeId.ORIGINAL) Color(0xFF3DDC84) else LocalSb.current.c.ok
+val LampRed: Color @Composable @androidx.compose.runtime.ReadOnlyComposable get() = LocalSb.current.c.bad
 
 enum class Lamp { CONNECTED, CONNECTING, OFFLINE }
 

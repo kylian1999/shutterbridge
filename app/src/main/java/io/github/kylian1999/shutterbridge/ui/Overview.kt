@@ -25,6 +25,9 @@ data class Overview(
     val placedCount: Int = 0,
     val todayPoints: Int = 0,
     val todayMeters: Double = 0.0,
+    /** Today's route as (lat, lon), thinned out, and today's placed photos: for drawing a small map. */
+    val todayRoute: List<Pair<Double, Double>> = emptyList(),
+    val todayShots: List<Pair<Double, Double>> = emptyList(),
 )
 
 /** Gathers the numbers for the overview screen. Blocking: run off the main thread. */
@@ -34,12 +37,24 @@ fun loadOverview(context: Context, importedCount: Int): Overview {
     val fixes = TrackStore.load(dir).fixes.filter { dayKey(it.time) == today }
     var meters = 0.0
     for (i in 1 until fixes.size) meters += distance(fixes[i - 1].lat, fixes[i - 1].lon, fixes[i].lat, fixes[i].lon)
+    val placed = MediaLog.load(dir)
+    // For the drawing: only good fixes, and a new point only after moving a bit, so standing
+    // still indoors does not turn into a scribble.
+    val drawn = ArrayList<Pair<Double, Double>>()
+    for (f in fixes) {
+        if (f.accuracy > 25f) continue
+        val last = drawn.lastOrNull()
+        if (last == null || distance(last.first, last.second, f.lat, f.lon) >= 15.0) drawn += f.lat to f.lon
+    }
+    val step = (drawn.size / 300).coerceAtLeast(1)
     return Overview(
         recent = recentMedia(context),
         importedCount = importedCount,
-        placedCount = MediaLog.load(dir).size,
+        placedCount = placed.size,
         todayPoints = fixes.size,
         todayMeters = meters,
+        todayRoute = drawn.filterIndexed { i, _ -> i % step == 0 || i == drawn.lastIndex },
+        todayShots = placed.filter { dayKey(it.time) == today }.map { it.lat to it.lon },
     )
 }
 

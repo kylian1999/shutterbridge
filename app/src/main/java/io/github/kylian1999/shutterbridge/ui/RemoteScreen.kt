@@ -265,7 +265,7 @@ private fun Dial(prop: CameraProp, onSet: (Long) -> Unit) {
                     modifier = Modifier.clip(RoundedCornerShape(12.dp))
                         .background(if (current) Accent else MaterialTheme.colorScheme.surfaceContainer)
                         .clickable { onSet(v) }.padding(horizontal = 12.dp, vertical = 8.dp),
-                    color = if (current) Color.Black else MaterialTheme.colorScheme.onSurface,
+                    color = if (current) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                     fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
                 )
             }
@@ -281,7 +281,7 @@ private fun ShutterRow(recording: Boolean, busy: Boolean, onPhoto: () -> Unit, o
     Row(Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
         // Movie
         Box(
-            Modifier.size(60.dp).clip(CircleShape).border(BorderStroke(3.dp, Color.White.copy(alpha = 0.8f)), CircleShape)
+            Modifier.size(60.dp).clip(CircleShape).border(BorderStroke(3.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.8f)), CircleShape)
                 .clickable(onClick = onMovie),
             contentAlignment = Alignment.Center,
         ) {
@@ -289,8 +289,8 @@ private fun ShutterRow(recording: Boolean, busy: Boolean, onPhoto: () -> Unit, o
         }
         // Photo
         Box(
-            Modifier.size(84.dp).clip(CircleShape).border(BorderStroke(4.dp, Color.White), CircleShape).padding(8.dp)
-                .clip(CircleShape).background(if (busy) Accent else Color.White).clickable(enabled = !busy, onClick = onPhoto),
+            Modifier.size(84.dp).clip(CircleShape).border(BorderStroke(4.dp, MaterialTheme.colorScheme.onSurface), CircleShape).padding(8.dp)
+                .clip(CircleShape).background(if (busy) Accent else MaterialTheme.colorScheme.onSurface).clickable(enabled = !busy, onClick = onPhoto),
         )
         Spacer(Modifier.size(60.dp))
     }

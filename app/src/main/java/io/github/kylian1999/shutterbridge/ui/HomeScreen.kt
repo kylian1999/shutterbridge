@@ -89,6 +89,8 @@ fun HomeScreen(vm: AppViewModel, onNavigate: (Int) -> Unit) {
     val remote by vm.remote.state.collectAsStateWithLifecycle()
     val overview by vm.overview.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.loadOverview() }
+    val themeId = LocalSb.current.id
+    if (themeId != ThemeId.ORIGINAL) return ThemedHome(vm, themeId, onNavigate)
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
@@ -156,7 +158,7 @@ private fun CameraHero(
     var menu by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF3A2414), Color(0xFF1B1C20), Color(0xFF16171A))))
+            .background(Brush.linearGradient(listOf(LocalSb.current.c.extra, Color(0xFF1B1C20), Color(0xFF16171A))))
             .clickable(onClick = onClick).padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
@@ -284,6 +286,20 @@ private fun LocationCard(vm: AppViewModel, overview: Overview, onOpen: () -> Uni
 /** What the Bluetooth link is doing, in plain words: connected or not, and what works now. */
 @Composable
 private fun BluetoothRow(s: io.github.kylian1999.shutterbridge.data.AppSettings, link: LinkState) {
+    val (title, detail, connected) = bluetoothStatus(s, link)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(if (connected) Icons.Outlined.BluetoothConnected else Icons.Outlined.Bluetooth, null, tint = if (connected) Ok else Muted)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold, color = if (connected) Ok else MaterialTheme.colorScheme.onSurface)
+            Text(detail, color = Muted, fontSize = 13.sp)
+        }
+    }
+}
+
+/** The Bluetooth link in words: a title, what works now, and whether it is connected. */
+@Composable
+internal fun bluetoothStatus(s: io.github.kylian1999.shutterbridge.data.AppSettings, link: LinkState): Triple<String, String, Boolean> {
     val context = LocalContext.current
     val remote by CameraLink.remote.collectAsStateWithLifecycle()
     val connected = link is LinkState.Connected || link is LinkState.Connecting
@@ -305,18 +321,17 @@ private fun BluetoothRow(s: io.github.kylian1999.shutterbridge.data.AppSettings,
         s.locationToCamera -> tr(R.string.bt_off) to tr(R.string.home_starts_with_route)
         else -> tr(R.string.bt_off) to tr(R.string.bt_off_sub)
     }
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(if (connected) Icons.Outlined.BluetoothConnected else Icons.Outlined.Bluetooth, null, tint = if (connected) Ok else Muted)
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.SemiBold, color = if (connected) Ok else MaterialTheme.colorScheme.onSurface)
-            Text(detail, color = Muted, fontSize = 13.sp)
-        }
-    }
+    return Triple(title, detail, connected)
 }
 
 @Composable
 private fun RecentTile(item: RecentMedia) {
+    RecentThumb(item, Modifier.size(96.dp).clip(RoundedCornerShape(16.dp)))
+}
+
+/** A recently imported photo or video, filling [modifier]; tap to open it. */
+@Composable
+internal fun RecentThumb(item: RecentMedia, modifier: Modifier) {
     val context = LocalContext.current
     val thumb by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, item.uri) {
         value = withContext(Dispatchers.IO) {
@@ -324,7 +339,7 @@ private fun RecentTile(item: RecentMedia) {
         }
     }
     Box(
-        Modifier.size(96.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
+        modifier.background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable {
                 runCatching {
                     context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(item.uri), item.mime)
@@ -345,7 +360,7 @@ private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_
     else -> tr(R.string.greet_night)
 }
 
-private fun seen(s: LastStatus): String =
+internal fun seen(s: LastStatus): String =
     if (s.time == 0L) tr(R.string.home_connect_to_start)
     else seenText(s.time) + if (s.via.isNotBlank()) tr(R.string.seen_via, viaLabel(s.via)) else ""
 
@@ -364,5 +379,5 @@ fun seenText(time: Long): String {
     }
 }
 
-private fun formatKm(m: Double): String =
+internal fun formatKm(m: Double): String =
     if (m < 1000) "${m.toInt()} m" else String.format(java.util.Locale.getDefault(), "%.1f km", m / 1000)

@@ -79,7 +79,7 @@ internal fun PageHeader(title: String, onBack: () -> Unit) {
 }
 
 @Composable
-private fun Page(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
+internal fun Page(title: String, onBack: () -> Unit, content: @Composable () -> Unit) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 8.dp, end = 20.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -393,6 +393,9 @@ fun CreditsPage(onBack: () -> Unit) {
             TextButton(onClick = { openUrl(context, "https://www.openstreetmap.org/copyright") }) {
                 Text(tr(R.string.credits_osm_link))
             }
+        }
+        CreditCard(tr(R.string.credits_fonts_title)) {
+            Text(tr(R.string.credits_fonts), color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp)
         }
         CreditCard(tr(R.string.credits_libs)) {
             libraries.forEachIndexed { i, (name, license) ->
