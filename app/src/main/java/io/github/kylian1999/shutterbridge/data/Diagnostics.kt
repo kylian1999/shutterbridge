@@ -74,7 +74,7 @@ object Diagnostics {
     /** True when the whole report fits in the form's web address. */
     fun fitsInUrl(context: Context): Boolean = issueUrl(context, true).length <= MAX_URL
 
-    const val REPO_URL = "https://github.com/kylian1999/shutterbridge"
+    const val REPO_URL = "https://github.com/kylian1999/shutterbuddy"
     private const val MAX_URL = 7000
     private val CHANNELS = listOf("usb", "wifi-import", "wifi-remote", "bluetooth")
 

@@ -102,7 +102,7 @@ class GattSession(
                 val type = if (op.c.properties and BluetoothGattCharacteristic.PROPERTY_WRITE != 0)
                     BluetoothGattCharacteristic.WRITE_TYPE_DEFAULT else BluetoothGattCharacteristic.WRITE_TYPE_NO_RESPONSE
                 if (Build.VERSION.SDK_INT >= 33) {
-                    g.writeCharacteristic(op.c, op.value, type) == BluetoothGatt.GATT_SUCCESS
+                    g.writeCharacteristic(op.c, op.value, type) == android.bluetooth.BluetoothStatusCodes.SUCCESS
                 } else {
                     @Suppress("DEPRECATION")
                     run { op.c.writeType = type; op.c.value = op.value; g.writeCharacteristic(op.c) }
@@ -113,7 +113,7 @@ class GattSession(
                 val d = op.c.getDescriptor(SonyBle.CCCD)
                 if (d == null) false
                 else if (Build.VERSION.SDK_INT >= 33) {
-                    g.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == BluetoothGatt.GATT_SUCCESS
+                    g.writeDescriptor(d, BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE) == android.bluetooth.BluetoothStatusCodes.SUCCESS
                 } else {
                     @Suppress("DEPRECATION")
                     run { d.value = BluetoothGattDescriptor.ENABLE_NOTIFICATION_VALUE; g.writeDescriptor(d) }

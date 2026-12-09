@@ -253,7 +253,7 @@ fun ReportPage(onBack: () -> Unit) {
                 Spacer(Modifier.width(8.dp))
                 Text(tr(R.string.report_open_github))
             }
-            Text("github.com/kylian1999/shutterbridge/issues", color = Muted, fontSize = 12.sp)
+            Text("github.com/kylian1999/shutterbuddy/issues", color = Muted, fontSize = 12.sp)
             HorizontalDivider(Modifier.padding(vertical = 4.dp))
             OutlinedButton(onClick = { Diagnostics.share(context) }, enabled = hasAny, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Outlined.Share, null)
@@ -332,7 +332,7 @@ fun CreditsPage(onBack: () -> Unit) {
             }
         }
         CreditCard(tr(R.string.credits_source)) {
-            TextButton(onClick = { openUrl(context, Diagnostics.REPO_URL) }) { Text("github.com/kylian1999/shutterbridge") }
+            TextButton(onClick = { openUrl(context, Diagnostics.REPO_URL) }) { Text("github.com/kylian1999/shutterbuddy") }
             Text(tr(R.string.credits_trademark), color = Muted, fontSize = 12.sp)
         }
     }
