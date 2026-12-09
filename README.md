@@ -31,6 +31,8 @@ Sony account or Sony app needed.
 - **Map** of your route and your geotagged shots, by day (OpenStreetMap).
 - **Overview screen and home screen widget.** See the camera's battery and free space, the
   Bluetooth link, and a one-tap route switch.
+- **Themes.** Seven looks, each with its own home screen: Original (in eight colors), Viewfinder,
+  Contact sheet, Field map, Light meter, Vlog and Night red (red on black, for shooting in the dark).
 - English and Dutch.
 
 ## Download
@@ -119,6 +121,8 @@ traffic goes only to the camera and, for the map, to OpenStreetMap tile servers.
   Open Database License (ODbL). Map tiles are served by the OpenStreetMap Foundation; the app follows its
   [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) (it identifies itself and caches tiles).
 - [osmdroid](https://github.com/osmdroid/osmdroid) (Apache License 2.0) for the map view.
+- Fonts: Barlow Semi Condensed, Archivo, Familjen Grotesk, Chivo, Bricolage Grotesque and Red Hat
+  Display, under the SIL Open Font License 1.1 (licences in `app/src/main/assets/licenses`).
 - Jetpack Compose, AndroidX and Glance (Apache License 2.0), Kotlin and kotlinx.coroutines (Apache License 2.0),
   Material icons (Apache License 2.0).
 

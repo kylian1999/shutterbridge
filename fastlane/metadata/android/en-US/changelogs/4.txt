@@ -1,7 +1,8 @@
 - New name: ShutterBuddy
-- Your cameras: save several cameras and switch between them
-- Import automatically when a camera connects (optional)
-- Gallery uses the full height in landscape
-- Connection lamp on the overview screen; photos left in the widget
-- Wi-Fi details over Bluetooth on newer cameras
-- Steadier start and stop when the camera turns on and off
+- Seven themes, each with its own home screen; the original one in eight colors
+- Import in the background with progress; picks up again after a dropped Wi-Fi connection
+- Card and thumbnails shown at once from last time, refreshed in the background
+- Scan the camera's QR code for its Wi-Fi details
+- Your cameras: save several and switch between them
+- Take photo on the home screen; route switch on the map
+- Optional automatic import and extended diagnostics
