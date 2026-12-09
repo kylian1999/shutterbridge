@@ -490,6 +490,9 @@ private fun ImportProgressBar(vm: AppViewModel, s: ImportState.Running) {
             }
             Text(tr(R.string.import_background), color = Muted, fontSize = 12.sp)
             if (CameraSession.wifiShared) Text(tr(R.string.import_tip_other_wifi), color = Muted, fontSize = 12.sp)
+            // Over Wi-Fi a ZV-E10 sends about 1-2 MB/s, over USB about 36 MB/s.
+            if (CameraSession.viaWifi && p != null && p.bytesTotal - p.bytesDone > USB_TIP_BYTES)
+                Text(tr(R.string.import_tip_usb), color = Muted, fontSize = 12.sp)
         }
     }
 }
@@ -544,3 +547,5 @@ private fun statusLine(s: io.github.kylian1999.shutterbridge.camera.CameraStatus
     }
     return parts.takeIf { it.isNotEmpty() }?.joinToString(" · ")
 }
+
+private const val USB_TIP_BYTES = 500L * 1024 * 1024

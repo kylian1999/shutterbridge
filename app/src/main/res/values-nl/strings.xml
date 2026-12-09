@@ -434,6 +434,7 @@
     <string name="import_reconnecting">Opnieuw verbinden… (%1$d van %2$d klaar)</string>
     <string name="err_file_gone">%1$s staat niet meer op de kaart</string>
     <string name="import_tip_other_wifi">Tip: je telefoon is ook met een ander wifi-netwerk verbonden. Dat uitzetten (of ergens anders importeren) kan dit sneller maken.</string>
+    <string name="import_tip_usb">Tip: grote video\'s importeer je veel sneller met een USB-kabel (ongeveer 20 keer zo snel).</string>
     <string name="theme_title">Thema</string>
     <string name="theme_intro">Kies hoe ShutterBuddy eruitziet. Elk thema heeft een eigen beginscherm; de andere schermen nemen de kleuren en letters over.</string>
     <string name="theme_accent">Accentkleur</string>

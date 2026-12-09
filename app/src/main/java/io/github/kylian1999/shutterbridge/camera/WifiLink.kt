@@ -85,6 +85,15 @@ class WifiLink(context: Context) {
         }
     }
 
+    /** One line on the camera link now, for the import log: band, rates and signal. */
+    fun linkNow(network: Network): String = runCatching {
+        val info = connectivity.getNetworkCapabilities(network)?.transportInfo as? android.net.wifi.WifiInfo
+            ?: return "camera Wi-Fi gone"
+        val rx = if (android.os.Build.VERSION.SDK_INT >= 29) info.rxLinkSpeedMbps else -1
+        val tx = if (android.os.Build.VERSION.SDK_INT >= 29) info.txLinkSpeedMbps else -1
+        "${info.frequency} MHz, RSSI ${info.rssi} dBm, rx $rx / tx $tx Mbps"
+    }.getOrDefault("no details")
+
     fun release() {
         callback?.let { runCatching { connectivity.unregisterNetworkCallback(it) } }
         callback = null

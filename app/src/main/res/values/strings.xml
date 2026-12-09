@@ -436,6 +436,7 @@
     <string name="import_reconnecting">Connecting again… (%1$d of %2$d done)</string>
     <string name="err_file_gone">%1$s is no longer on the card</string>
     <string name="import_tip_other_wifi">Tip: your phone is also on another Wi-Fi network. Switching that off (or importing away from it) can make this faster.</string>
+    <string name="import_tip_usb">Tip: large videos import far faster over a USB cable (about 20 times).</string>
     <string name="theme_title">Theme</string>
     <string name="theme_intro">Choose how ShutterBuddy looks. Each theme has its own home screen; the other screens take its colors and type.</string>
     <string name="theme_accent">Accent color</string>
