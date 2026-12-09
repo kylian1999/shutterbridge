@@ -61,9 +61,25 @@ class PtpIp private constructor(
      * Sends operation [code] with [params]. Data the camera returns is collected and returned,
      * or, with [sink], written to it as it arrives (then [PtpResult.data] is empty).
      */
+    /** False once a request failed or the connection was closed: then every request fails at once. */
+    val alive: Boolean get() = !closed
+
     fun operation(code: Int, vararg params: Int, sink: OutputStream? = null): PtpResult =
         CameraIo.locked {
-            if (!io.github.kylian1999.shutterbridge.data.DiagLog.on) return@locked operationNow(code, *params, sink = sink)
+            if (closed) throw java.io.IOException(io.github.kylian1999.shutterbridge.tr(io.github.kylian1999.shutterbridge.R.string.err_connection_lost))
+            try {
+                traced(code, *params, sink = sink)
+            } catch (e: java.io.IOException) {
+                // A timeout or lost connection leaves requests and answers out of step: a late
+                // answer would be taken for the next request's. Drop the connection instead.
+                abort()
+                throw e
+            }
+        }
+
+    private fun traced(code: Int, vararg params: Int, sink: OutputStream?): PtpResult =
+        run {
+            if (!io.github.kylian1999.shutterbridge.data.DiagLog.on) return@run operationNow(code, *params, sink = sink)
             val started = android.os.SystemClock.elapsedRealtime()
             val args = params.joinToString(",") { "%X".format(it) }
             try {

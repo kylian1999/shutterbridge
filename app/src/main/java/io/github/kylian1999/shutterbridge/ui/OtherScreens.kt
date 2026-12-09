@@ -91,7 +91,7 @@ fun ImportDialog(vm: AppViewModel) {
 // ---------- Location ----------
 
 @Composable
-fun LocationScreen(vm: AppViewModel) {
+fun LocationScreen(vm: AppViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     val running by LocationService.running.collectAsStateWithLifecycle()
     val last by LocationService.lastFix.collectAsStateWithLifecycle()
@@ -125,7 +125,7 @@ fun LocationScreen(vm: AppViewModel) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(tr(R.string.location_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        PageHeader(tr(R.string.location_title), onBack)
 
         Card(colors = CardDefaults.cardColors(
             containerColor = if (running) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
@@ -198,7 +198,7 @@ fun LocationScreen(vm: AppViewModel) {
 // ---------- Settings ----------
 
 @Composable
-fun SettingsScreen(vm: AppViewModel) {
+fun SettingsScreen(vm: AppViewModel, onOpenLocation: () -> Unit) {
     var page by rememberSaveable { mutableStateOf(SettingsPage.MAIN) }
     androidx.activity.compose.BackHandler(enabled = page != SettingsPage.MAIN) { page = SettingsPage.MAIN }
     when (page) {
@@ -223,6 +223,10 @@ fun SettingsScreen(vm: AppViewModel) {
                 tr(R.string.settings_cameras),
                 cameras.active?.let { tr(R.string.settings_cameras_sub, cameras.cameras.size, it.label) } ?: tr(R.string.settings_cameras_none),
             ) { page = SettingsPage.CAMERAS }
+        }
+
+        Section(tr(R.string.tab_location)) {
+            NavRow(tr(R.string.location_title), tr(R.string.settings_location_sub)) { onOpenLocation() }
         }
 
         Section(tr(R.string.settings_import)) {

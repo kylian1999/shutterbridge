@@ -43,6 +43,7 @@ class WifiLink(context: Context) {
                 override fun onAvailable(network: Network) {
                     if (resumed) return
                     resumed = true
+                    logLink(network)
                     cont.resume(Connected(network, cameraAddress(network)))
                 }
 
@@ -62,6 +63,23 @@ class WifiLink(context: Context) {
             connectivity.requestNetwork(request, cb, TIMEOUT_MS)
             cont.invokeOnCancellation { release() }
         }
+
+    /**
+     * How good the camera's Wi-Fi link is, for the log: band, speed, signal, and whether the
+     * phone stays on another Wi-Fi network at the same time (that shares the radio and can
+     * slow transfers down a lot).
+     */
+    private fun logLink(network: Network) {
+        runCatching {
+            val caps = connectivity.getNetworkCapabilities(network)
+            val info = caps?.transportInfo as? android.net.wifi.WifiInfo
+            val other = connectivity.allNetworks.filter { it != network }.mapNotNull { connectivity.getNetworkCapabilities(it) }
+                .any { it.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) }
+            android.util.Log.i("ShutterBuddy", "Camera Wi-Fi: " + (info?.let {
+                "${it.frequency} MHz, link ${it.linkSpeed} Mbps (rx ${if (android.os.Build.VERSION.SDK_INT >= 29) it.rxLinkSpeedMbps else -1}), RSSI ${it.rssi} dBm"
+            } ?: "no details") + if (other) "; phone also on another Wi-Fi network at the same time" else "")
+        }
+    }
 
     fun release() {
         callback?.let { runCatching { connectivity.unregisterNetworkCallback(it) } }

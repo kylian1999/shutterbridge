@@ -30,6 +30,30 @@ class ImportService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var lastUpdate = 0L
     private var started = false
+    private var wakeLock: android.os.PowerManager.WakeLock? = null
+    private val wifiLocks = ArrayList<android.net.wifi.WifiManager.WifiLock>()
+
+    /**
+     * Keeps the phone and its Wi-Fi radio awake and out of power saving while importing:
+     * with the screen off, power saving makes transfers from the camera much slower.
+     */
+    @Suppress("DEPRECATION")
+    private fun holdLocks() {
+        if (wakeLock != null) return
+        wakeLock = getSystemService(android.os.PowerManager::class.java)
+            .newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "ShutterBuddy:import").apply { acquire(4 * 60 * 60 * 1000L) }
+        val wifi = applicationContext.getSystemService(android.net.wifi.WifiManager::class.java)
+        listOf(android.net.wifi.WifiManager.WIFI_MODE_FULL_HIGH_PERF, android.net.wifi.WifiManager.WIFI_MODE_FULL_LOW_LATENCY).forEach { mode ->
+            runCatching { wifi.createWifiLock(mode, "ShutterBuddy:import").apply { setReferenceCounted(false); acquire() } }.getOrNull()?.let { wifiLocks += it }
+        }
+    }
+
+    private fun releaseLocks() {
+        wakeLock?.let { if (it.isHeld) it.release() }
+        wakeLock = null
+        wifiLocks.forEach { runCatching { it.release() } }
+        wifiLocks.clear()
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -42,6 +66,7 @@ class ImportService : Service() {
         val running = CameraSession.importState.value as? ImportState.Running
         if (running == null) { stopSelf(); return START_NOT_STICKY }
         startForeground(NOTIFICATION_ID, progressNotification(running), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        holdLocks()
         if (!started) {
             started = true
             scope.launch {
@@ -119,6 +144,7 @@ class ImportService : Service() {
     }
 
     override fun onDestroy() {
+        releaseLocks()
         scope.cancel()
         super.onDestroy()
     }

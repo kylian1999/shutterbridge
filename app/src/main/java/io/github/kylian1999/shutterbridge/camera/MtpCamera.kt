@@ -62,6 +62,8 @@ class MtpCamera private constructor(
 
     private var partialReadWorks: Boolean? = null
 
+    override val firmware: String? get() = mtp.deviceInfo?.version?.takeIf { it.isNotBlank() }
+
     /** Lists all photos and videos on every card. */
     override fun listFiles(onProgress: (Int) -> Unit): List<CameraFile> {
         val infos = HashMap<Int, MtpObjectInfo>()

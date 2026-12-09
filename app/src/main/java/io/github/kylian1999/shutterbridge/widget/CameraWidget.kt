@@ -169,7 +169,11 @@ private fun ShutterButton(size: Int) {
 
 class TakePhoto : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        CameraLink.current?.shutter()
+        val ok = CameraLink.current?.shutter() ?: false
+        android.util.Log.i("ShutterBuddy", "Widget shutter: ${if (ok) "sent" else "camera not connected over Bluetooth"}")
+        if (!ok) android.os.Handler(android.os.Looper.getMainLooper()).post {
+            android.widget.Toast.makeText(context, context.getString(R.string.shutter_not_connected), android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
 }
 

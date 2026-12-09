@@ -420,4 +420,17 @@
     <string name="bt_auto_sub">Connects by itself when you turn the camera on</string>
     <string name="bt_off">Bluetooth: off</string>
     <string name="bt_off_sub">Turn on the route or set up starting with the camera under Location</string>
+    <string name="err_connection_lost_retry">The camera stopped answering. Connect again to go on.</string>
+    <string name="home_card_files">%1$d on the card</string>
+    <string name="home_new_files">%1$d new</string>
+    <string name="home_firmware">Firmware %1$s</string>
+    <string name="home_shots_left">About %1$d photos fit</string>
+    <string name="home_battery_hint">Battery shows after a remote or USB session</string>
+    <string name="settings_location_sub">Route recording, location to the camera, starting with the camera</string>
+    <string name="map_route_on">Route on</string>
+    <string name="map_route_off">Route off</string>
+    <string name="home_take_photo">Take photo</string>
+    <string name="home_take_photo_ready">Tap to shoot</string>
+    <string name="home_take_photo_off">Not connected</string>
+    <string name="shutter_not_connected">The camera is not connected over Bluetooth. Turn it on and wait for the connection.</string>
 </resources>

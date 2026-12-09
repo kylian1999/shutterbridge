@@ -18,6 +18,12 @@ interface CameraSource : FileSource, Closeable {
 
     /** Ends the connection at once, from any thread, even in the middle of a transfer. */
     fun abort() = close()
+
+    /** False once the connection is lost; a new connection is needed then. */
+    val alive: Boolean get() = true
+
+    /** Firmware version the camera reported, if any. */
+    val firmware: String? get() = null
 }
 
 data class CameraStatus(

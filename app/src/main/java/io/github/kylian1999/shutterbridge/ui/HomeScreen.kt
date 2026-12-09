@@ -11,6 +11,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -117,7 +119,16 @@ fun HomeScreen(vm: AppViewModel, onNavigate: (Int) -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val newCount = (camera as? CameraState.Ready)?.let { vm.newFiles().size }
             QuickAction(Icons.Outlined.Download, tr(R.string.tab_import), newCount?.let { tr(R.string.home_new, it) } ?: tr(R.string.home_usb_or_wifi), Modifier.weight(1f)) { onNavigate(TAB_IMPORT) }
-            QuickAction(Icons.Outlined.SettingsRemote, tr(R.string.tab_remote), tr(if (remote is RemoteState.Live) R.string.home_live else R.string.home_live_view), Modifier.weight(1f)) { onNavigate(TAB_REMOTE) }
+            // One tap, one photo: over Bluetooth, or through the live remote session when that runs.
+            val bleRemote by io.github.kylian1999.shutterbridge.geo.CameraLink.remote.collectAsStateWithLifecycle()
+            val context = LocalContext.current
+            val canShoot = bleRemote.available || remote is RemoteState.Live
+            QuickAction(Icons.Outlined.PhotoCamera, tr(R.string.home_take_photo),
+                tr(if (canShoot) R.string.home_take_photo_ready else R.string.home_take_photo_off), Modifier.weight(1f)) {
+                val sent = if (remote is RemoteState.Live) { vm.remote.takePhoto(); true }
+                    else io.github.kylian1999.shutterbridge.geo.CameraLink.current?.shutter() == true
+                if (!sent) android.widget.Toast.makeText(context, tr(R.string.shutter_not_connected), android.widget.Toast.LENGTH_SHORT).show()
+            }
             QuickAction(Icons.Outlined.Map, tr(R.string.tab_map), tr(R.string.home_places, overview.placedCount), Modifier.weight(1f)) { onNavigate(TAB_MAP) }
         }
 
@@ -187,11 +198,27 @@ private fun CameraHero(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             Gauge(tr(R.string.battery), s.battery?.let { "$it%" } ?: "--", s.battery?.let { it / 100f },
-                if ((s.battery ?: 100) <= 20) Color(0xFFFF5A4D) else Ok, Modifier.weight(1f))
+                if ((s.battery ?: 100) <= 20) Color(0xFFFF5A4D) else Ok, Modifier.weight(1f),
+                if (s.battery == null && s.model.isNotBlank()) tr(R.string.home_battery_hint) else null)
             val used = if (s.freeBytes != null && s.capacityBytes != null && s.capacityBytes > 0)
                 1f - s.freeBytes.toFloat() / s.capacityBytes else null
-            Gauge(tr(R.string.card), s.freeBytes?.let { tr(R.string.free, formatBytes(it)) } ?: "--", used, Accent, Modifier.weight(1f),
-                s.capacityBytes?.let { tr(R.string.of_capacity, formatBytes(it)) } ?: s.shotsLeft?.let { tr(R.string.shots_left, it.toInt()) })
+            val knownCard = (s.capacityBytes ?: 0) > 0 // a ZV-E10 over Wi-Fi once reported 0 of 0
+            Gauge(tr(R.string.card), s.freeBytes?.takeIf { knownCard }?.let { tr(R.string.free, formatBytes(it)) } ?: "--",
+                used?.takeIf { knownCard }, Accent, Modifier.weight(1f),
+                s.capacityBytes?.takeIf { knownCard }?.let { tr(R.string.of_capacity, formatBytes(it)) })
+        }
+        // More of what the camera told: what is on the card, room left, firmware.
+        val facts = listOfNotNull(
+            s.cardFiles?.let { tr(R.string.home_card_files, it) },
+            s.newFiles?.takeIf { it > 0 }?.let { tr(R.string.home_new_files, it) },
+            s.shotsLeft?.takeIf { it in 1..999_999 }?.let { tr(R.string.home_shots_left, it.toInt()) },
+            s.firmware.takeIf { it.isNotBlank() }?.let { tr(R.string.home_firmware, it) },
+        )
+        if (facts.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            facts.forEach { f ->
+                Text(f, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.06f)).padding(horizontal = 10.dp, vertical = 5.dp))
+            }
         }
     }
 }

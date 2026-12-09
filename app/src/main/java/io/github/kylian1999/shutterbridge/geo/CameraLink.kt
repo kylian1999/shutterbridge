@@ -183,7 +183,7 @@ class CameraLink(private val context: Context, address: String, private val send
     /** Updates the shared state; the widget redraws when the kind of state changes. */
     private fun set(next: LinkState) {
         val changed = next::class != state.value::class
-        if (changed) io.github.kylian1999.shutterbridge.data.DiagLog.trace("link") { "${state.value::class.simpleName} -> ${next::class.simpleName}${(next as? LinkState.Problem)?.message?.let { ": $it" } ?: ""}" }
+        if (changed) io.github.kylian1999.shutterbridge.data.DiagLog.trace("link") { "${linkName(state.value)} -> ${linkName(next)}${(next as? LinkState.Problem)?.message?.let { ": $it" } ?: ""}" }
         state.value = next
         if (changed) io.github.kylian1999.shutterbridge.widget.Widgets.update(context)
     }
@@ -453,4 +453,14 @@ suspend fun updateWifiFromCamera(settings: io.github.kylian1999.shutterbridge.da
     val (ssid, password) = CameraLink.wifiCredentials() ?: return false
     settings.update { it.copy(wifiSsid = ssid, wifiPassword = password) }
     return true
+}
+
+
+/** State names for the diagnostics log (class names are shortened in release builds). */
+internal fun linkName(s: LinkState): String = when (s) {
+    LinkState.Off -> "Off"
+    LinkState.Waiting -> "Waiting"
+    LinkState.Connecting -> "Connecting"
+    is LinkState.Connected -> "Connected"
+    is LinkState.Problem -> "Problem"
 }

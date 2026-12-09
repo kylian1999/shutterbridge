@@ -110,7 +110,8 @@ object CameraSession {
                             (s.refreshing?.let { ", refreshing $it" } ?: "")
                         is CameraState.Reading -> "camera: Reading ${s.count} via ${if (s.viaWifi) "wifi" else "usb"}"
                         is CameraState.Failed -> "camera: Failed: ${s.message}"
-                        else -> "camera: ${s::class.simpleName}"
+                        CameraState.NoCamera -> "camera: none"
+                        CameraState.WaitingForPermission -> "camera: waiting for USB permission"
                     }
                 }
             }
@@ -252,6 +253,7 @@ object CameraSession {
                 if (cam.viaWifi) "wifi" else "USB")
             withContext(Dispatchers.IO) { CardCache.save(app, cam.model, files) }
             _state.value = CameraState.Ready(cam.model, files, cam.viaWifi, status)
+            StatusStore.saveCard(app, cam.model, cam.firmware, files.size, newFiles().size)
             Log.i(TAG, "Card read: ${files.size} files (${cached.size} from last time)")
             val fresh = newFiles()
             if (settings.state.value.autoImport && fresh.isNotEmpty()) {
@@ -260,9 +262,18 @@ object CameraSession {
             }
         } catch (e: Exception) {
             if (camera !== cam) return
+            if (!cam.alive) return connectionLost()
             Log.w(TAG, "Reading the card failed", e)
             _state.value = CameraState.Failed(tr(R.string.err_read_files, e.message ?: ""), cam.viaWifi)
         }
+    }
+
+    /** The camera stopped answering: say so, and let the user connect again. */
+    private fun connectionLost() {
+        val wasWifi = camera?.viaWifi == true
+        Log.w(TAG, "Connection to the camera lost")
+        disconnect()
+        _state.value = CameraState.Failed(tr(R.string.err_connection_lost_retry), viaWifi = wasWifi)
     }
 
     fun disconnect() {
@@ -301,6 +312,7 @@ object CameraSession {
                     // would hold up the import, and video thumbnails are not offered there.
                     cam.viaWifi && (_import.value is ImportState.Running || file.kind == MediaKind.VIDEO) -> null
                     else -> cam.thumbnail(file)?.also { ThumbCache.put(app, file, it) }
+                        ?: run { if (!cam.alive) withContext(Dispatchers.Main) { if (camera === cam) connectionLost() }; null }
                 }
             }
         } ?: return null
@@ -337,6 +349,8 @@ object CameraSession {
                 }
             }
             Log.i(TAG, "Import done: ${result.imported} imported, ${result.failed.size} failed, cancelled ${result.cancelled}")
+            StatusStore.updateNew(app, newFiles().size)
+            if (!cam.alive && camera === cam) connectionLost()
             result.failed.take(3).forEach { Log.w(TAG, "Import failed: $it") }
             _import.value = ImportState.Done(result)
         }

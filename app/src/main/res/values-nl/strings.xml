@@ -418,4 +418,17 @@
     <string name="bt_auto_sub">Verbindt vanzelf als je de camera aanzet</string>
     <string name="bt_off">Bluetooth: uit</string>
     <string name="bt_off_sub">Zet de route aan of stel starten met de camera in bij Locatie</string>
+    <string name="err_connection_lost_retry">De camera reageert niet meer. Verbind opnieuw om verder te gaan.</string>
+    <string name="home_card_files">%1$d op de kaart</string>
+    <string name="home_new_files">%1$d nieuw</string>
+    <string name="home_firmware">Firmware %1$s</string>
+    <string name="home_shots_left">Er passen nog ongeveer %1$d foto’s op</string>
+    <string name="home_battery_hint">Batterij verschijnt na afstandsbediening of USB</string>
+    <string name="settings_location_sub">Route vastleggen, locatie naar de camera, starten met de camera</string>
+    <string name="map_route_on">Route aan</string>
+    <string name="map_route_off">Route uit</string>
+    <string name="home_take_photo">Foto maken</string>
+    <string name="home_take_photo_ready">Tik om te fotograferen</string>
+    <string name="home_take_photo_off">Niet verbonden</string>
+    <string name="shutter_not_connected">De camera is niet via Bluetooth verbonden. Zet hem aan en wacht op de verbinding.</string>
 </resources>

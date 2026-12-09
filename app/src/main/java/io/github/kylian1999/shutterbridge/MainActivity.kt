@@ -73,7 +73,6 @@ class MainActivity : ComponentActivity() {
                                 Triple(tr(R.string.tab_import), Icons.Outlined.PhotoCamera, TAB_IMPORT),
                                 Triple(tr(R.string.tab_remote), Icons.Outlined.SettingsRemote, TAB_REMOTE),
                                 Triple(tr(R.string.tab_map), Icons.Outlined.Map, TAB_MAP),
-                                Triple(tr(R.string.tab_location), Icons.Outlined.LocationOn, TAB_LOCATION),
                             ).forEach { (label, icon, i) ->
                                 NavigationBarItem(
                                     selected = tab == i, onClick = { tab = i },
@@ -85,14 +84,14 @@ class MainActivity : ComponentActivity() {
                 ) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) {
                         // Declared before the screens, so a screen's own back handling (settings pages) wins.
-                        BackHandler(enabled = tab != TAB_HOME) { tab = TAB_HOME }
+                        BackHandler(enabled = tab != TAB_HOME) { tab = if (tab == TAB_LOCATION) TAB_SETTINGS else TAB_HOME }
                         when (tab) {
                             TAB_HOME -> HomeScreen(vm) { tab = it }
                             TAB_IMPORT -> CameraScreen(vm)
                             TAB_REMOTE -> RemoteScreen(vm)
                             TAB_MAP -> MapScreen(vm)
-                            TAB_LOCATION -> LocationScreen(vm)
-                            else -> SettingsScreen(vm)
+                            TAB_LOCATION -> LocationScreen(vm) { tab = TAB_SETTINGS }
+                            else -> SettingsScreen(vm) { tab = TAB_LOCATION }
                         }
                     }
                     ImportDialog(vm)

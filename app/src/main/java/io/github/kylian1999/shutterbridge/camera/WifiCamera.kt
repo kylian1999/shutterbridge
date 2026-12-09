@@ -41,6 +41,7 @@ class WifiCamera private constructor(private val ptp: PtpIp) : CameraSource {
         check(infoResult.ok, tr(R.string.err_not_responding))
         val info = PtpDeviceInfo.parse(infoResult.data)
         info?.model?.takeIf { it.isNotBlank() }?.let { model = it }
+        firmware = info?.version?.takeIf { it.isNotBlank() }
         report += info?.describe() ?: listOf("DeviceInfo unreadable (${infoResult.data.size} bytes)")
         report += "PTP/IP name: ${ptp.cameraName}"
         val open = ptp.operation(SDIO_OPEN_SESSION, 1, FUNCTION_CONTENTS_TRANSFER)
@@ -133,14 +134,21 @@ class WifiCamera private constructor(private val ptp: PtpIp) : CameraSource {
         Log.i(TAG, "Downloaded ${file.name}: ${file.size} bytes in %.1f s (%.2f MB/s)".format(seconds, file.size / seconds / 1e6))
     }
 
+    /**
+     * Card space only. The battery level (GetDevicePropDesc 0x5001) is never answered by a
+     * ZV-E10 in contents transfer mode: asking hangs the whole connection. The remote control
+     * session reports the battery instead.
+     */
     override fun status(): CameraStatus = runCatching {
         val storageInfo = ptp.operation(GET_STORAGE_INFO, storage).takeIf { it.ok }?.data?.let(PtpData::storageInfo)
-        val battery = ptp.operation(GET_DEVICE_PROP_DESC, PROP_BATTERY_LEVEL).takeIf { it.ok }?.data?.let(PtpData::batteryPercent)
-        CameraStatus(battery, storageInfo?.second, storageInfo?.first)
+        CameraStatus(null, storageInfo?.second, storageInfo?.first)
     }.getOrDefault(CameraStatus())
 
     override fun close() = ptp.close()
     override fun abort() = ptp.abort()
+    override val alive: Boolean get() = ptp.alive
+    override var firmware: String? = null
+        private set
 
     private fun handles(parent: Int): IntArray {
         val r = ptp.operation(GET_OBJECT_HANDLES, storage, 0, parent)
@@ -176,7 +184,8 @@ class WifiCamera private constructor(private val ptp: PtpIp) : CameraSource {
         private const val PROP_OBJECT_SIZE = 0xDC04
         private const val FORMAT_ASSOCIATION = 0x3001
         private const val ROOT = -1
-        private const val CHUNK = 2L * 1024 * 1024
+        /** Bigger pieces mean fewer requests: the camera takes a moment to start each one. */
+        private const val CHUNK = 8L * 1024 * 1024
 
         fun open(factory: SocketFactory, host: String): WifiCamera {
             val ptp = PtpIp.connect(factory, host, "ShutterBuddy")
@@ -242,7 +251,8 @@ object PtpData {
     fun storageInfo(data: ByteArray): Pair<Long, Long>? {
         if (data.size < 22) return null
         val bb = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
-        return bb.getLong(6) to bb.getLong(14)
+        // Over Wi-Fi a ZV-E10 reports 0 for both: unknown rather than a full card.
+        return (bb.getLong(6) to bb.getLong(14)).takeIf { it.first > 0 }
     }
 
     /**

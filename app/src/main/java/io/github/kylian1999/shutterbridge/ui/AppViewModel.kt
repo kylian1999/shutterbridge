@@ -98,7 +98,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             remote.state.collect { s ->
                 io.github.kylian1999.shutterbridge.data.DiagLog.trace("remote") {
-                    "${s::class.simpleName}${(s as? RemoteState.Failed)?.message?.let { ": $it" } ?: ""}"
+                    when (s) {
+                        is RemoteState.Failed -> "Failed: ${s.message}"
+                        is RemoteState.Live -> "Live ${s.model}"
+                        RemoteState.Connecting -> "Connecting"
+                        RemoteState.Off -> "Off"
+                    }
                 }
             }
         }
