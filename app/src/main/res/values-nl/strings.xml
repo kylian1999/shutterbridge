@@ -197,7 +197,7 @@
     <string name="selected" formatted="false">Geselecteerd</string>
     <string name="selection_clear" formatted="false">Selectie wissen</string>
     <string name="settings_about" formatted="false">Over</string>
-    <string name="settings_about_text">Shutterbridge %1$s · importeren via USB en wifi, bediening met livebeeld, locatie via Bluetooth</string>
+    <string name="settings_about_text">ShutterBuddy %1$s · importeren via USB en wifi, bediening met livebeeld, locatie via Bluetooth</string>
     <string name="settings_clock" formatted="false">Correctie cameraklok</string>
     <string name="settings_clock_reset" formatted="false">Terug naar 0</string>
     <string name="settings_clock_sub" formatted="false">Loopt de camera achter, tel er minuten bij op. Loopt hij voor, trek ze eraf. De tijdzone hoef je niet te corrigeren: die volgt je locatie op de route, en zonder route geldt de tijdzone van je telefoon.</string>
@@ -229,9 +229,9 @@
     <string name="usb_permission_again" formatted="false">Opnieuw vragen</string>
     <string name="usb_step1" formatted="false">Zet op de camera: MENU → Netwerk → USB-verbinding → MTP. (Bij sommige firmware staat het onder Instellingen → USB.)</string>
     <string name="usb_step2" formatted="false">Verbind de camera met een USB-C-kabel met je telefoon en zet de camera aan.</string>
-    <string name="usb_step3" formatted="false">Kies \"Shutterbridge\" als Android vraagt welke app moet openen. Vink \"Altijd\" aan, dan opent de app voortaan vanzelf.</string>
-    <string name="usb_sub" formatted="false">Snel en betrouwbaar, ook voor grote 4K-video\'s</string>
-    <string name="usb_title" formatted="false">Sluit je camera aan via USB</string>
+    <string name="usb_step3" formatted="false">Kies \"ShutterBuddy\" als Android vraagt welke app moet openen. Vink \"Altijd\" aan, dan opent de app voortaan vanzelf.</string>
+    <string name="usb_sub" formatted="false">Sneller voor grote 4K-video\'s</string>
+    <string name="usb_title" formatted="false">Of met een USB-kabel</string>
     <string name="via_wifi" formatted="false">wifi</string>
     <string name="w_connected" formatted="false">Verbonden</string>
     <string name="w_free" formatted="false">Vrij</string>
@@ -269,10 +269,10 @@
     <string name="wifi_step2" formatted="false">Kies een paar beelden en bevestig. De camera toont nu een netwerknaam en wachtwoord.</string>
     <string name="wifi_step3_connect">Tik op Verbinden. Netwerk: %1$s</string>
     <string name="wifi_step3_enter" formatted="false">Vul die hier één keer in; de app onthoudt ze.</string>
-    <string name="wifi_sub" formatted="false">Zonder kabel; langzamer dan USB</string>
-    <string name="wifi_title" formatted="false">Of via wifi</string>
+    <string name="wifi_sub" formatted="false">Geen kabel nodig, direct vanaf de camera</string>
+    <string name="wifi_title" formatted="false">Draadloos via wifi</string>
     <string name="yesterday" formatted="false">Gisteren</string>
-    <string name="err_wifi_protocol_unsupported">Deze camera biedt (nog) niet het wifi-protocol dat Shutterbridge gebruikt. Deel een camerarapport via Instellingen, dan kan ondersteuning worden toegevoegd.</string>
+    <string name="err_wifi_protocol_unsupported">Deze camera biedt (nog) niet het wifi-protocol dat ShutterBuddy gebruikt. Deel een camerarapport via Instellingen, dan kan ondersteuning worden toegevoegd.</string>
     <string name="settings_compat">Camera-ondersteuning</string>
     <string name="settings_report">Camerarapport delen</string>
     <string name="settings_report_sub">Wat je camera ondersteunt, om meer camera\'s te kunnen ondersteunen. Zonder serienummers, adressen of wachtwoorden.</string>
@@ -283,11 +283,11 @@
     <string name="notif_camera_on">Verbonden met je camera</string>
     <string name="auto_unsupported">Automatisch starten als de camera aangaat kan vanaf Android 13. Gebruik anders de routeschakelaar.</string>
     <string name="auto_title">Starten als de camera aangaat</string>
-    <string name="auto_setup_sub">Android start Shutterbridge op de achtergrond zodra je camera aangaat, en stopt hem als de camera uitgaat. De camera moet aan staan om dit in te stellen.</string>
+    <string name="auto_setup_sub">Android start ShutterBuddy op de achtergrond zodra je camera aangaat, en stopt hem als de camera uitgaat. De camera moet aan staan om dit in te stellen.</string>
     <string name="auto_setup">Instellen</string>
     <string name="auto_failed">Dat lukte niet. Staat de camera aan en is hij dichtbij? Probeer het opnieuw.</string>
     <string name="auto_sub">Locatie en de Bluetooth-ontspanknop lopen alleen terwijl de camera aan staat</string>
-    <string name="auto_bg_location">Om de locatie te sturen als de camera de app heeft gestart, moet locatie voor Shutterbridge op \"Altijd toestaan\" staan.</string>
+    <string name="auto_bg_location">Om de locatie te sturen als de camera de app heeft gestart, moet locatie voor ShutterBuddy op \"Altijd toestaan\" staan.</string>
     <string name="auto_bg_location_allow">Altijd toestaan</string>
     <string name="ble_remote_title">Bluetooth-ontspanknop</string>
     <string name="ble_remote_pair_first">Koppel eerst je camera bij Locatie</string>
@@ -298,4 +298,72 @@
     <string name="ble_remote_hint">Gebeurt er niets? Op de camera: MENU → Netwerk → Bluetooth-afstandsbediening: Aan.</string>
     <string name="err_need_wifi_details">Nog geen wifi-gegevens. Start op de camera Naar smartphone verzenden of Smartphone Connect en probeer het opnieuw, of vul de netwerknaam en het wachtwoord in bij Importeren → wifi.</string>
     <string name="wifi_step3_bluetooth">Tik op Verbinden. De app haalt de netwerknaam en het wachtwoord via Bluetooth bij de camera op.</string>
+
+    <!-- Jouw camera's -->
+    <string name="settings_cameras">Jouw camera\'s</string>
+    <string name="settings_cameras_sub">%1$d opgeslagen · actief: %2$s</string>
+    <string name="settings_cameras_none">Voeg een camera toe om te beginnen</string>
+    <string name="cameras_intro">ShutterBuddy onthoudt elke camera die je verbindt. De actieve camera is de camera waarmee de app via Bluetooth en wifi verbindt. Staat \"Starten als de camera aangaat\" aan, dan wordt een opgeslagen camera die aangaat vanzelf actief.</string>
+    <string name="cameras_active">Actief</string>
+    <string name="cameras_use">Gebruiken</string>
+    <string name="cameras_add">Camera toevoegen</string>
+    <string name="cameras_add_hint">Een camera die je via USB of wifi verbindt, komt er vanzelf bij. Je kunt er hier ook een toevoegen, en hem daarna koppelen bij Locatie of de wifigegevens invullen bij Importeren.</string>
+    <string name="cameras_never">Nog niet verbonden</string>
+    <string name="cameras_rename">Naam wijzigen</string>
+    <string name="cameras_remove">Verwijderen</string>
+    <string name="cameras_remove_title">%1$s verwijderen?</string>
+    <string name="cameras_remove_text">De app vergeet de Bluetooth-koppeling en de wifigegevens van deze camera. Geïmporteerde foto\'s en video\'s blijven op je telefoon staan.</string>
+    <string name="cameras_name">Naam</string>
+    <string name="cameras_name_hint">Bijvoorbeeld: vlogcamera</string>
+    <string name="cameras_paired">Bluetooth</string>
+    <string name="cameras_wifi">Wifi</string>
+    <string name="cameras_switch">Wissel van camera</string>
+    <string name="cameras_manage">Camera\'s beheren</string>
+    <string name="action_save">Opslaan</string>
+    <string name="action_open">Openen</string>
+
+    <!-- Verbindingslampje -->
+    <string name="lamp_connected">Verbonden</string>
+    <string name="lamp_connecting">Verbinden…</string>
+    <string name="lamp_offline">Niet verbonden</string>
+    <string name="lamp_via_usb">via USB</string>
+    <string name="lamp_via_wifi">via wifi</string>
+    <string name="lamp_via_live">afstandsbediening</string>
+    <string name="lamp_via_bluetooth">via Bluetooth</string>
+
+    <!-- Camerarapport -->
+    <string name="report_title">Camerarapport</string>
+    <string name="report_why">ShutterBuddy is alleen getest met de ZV-E10. Een rapport van jouw camera laat zien welke functies hij heeft, zodat ondersteuning gecontroleerd en toegevoegd kan worden. Het kost een paar minuten.</string>
+    <string name="report_step1_title">Verbind je camera</string>
+    <string name="report_step1">Verbind één keer op elke manier die je gebruikt: USB, importeren via wifi, afstandsbediening en Bluetooth. Elke verbinding vult het rapport aan.</string>
+    <string name="report_step2_title">Bekijk het rapport</string>
+    <string name="report_step2">Zie precies wat er gedeeld wordt voordat je het verstuurt.</string>
+    <string name="report_step3_title">Stuur het via GitHub</string>
+    <string name="report_step3">De knop kopieert het rapport en opent een formulier op GitHub. Vink aan wat werkt, plak het rapport bij \"Camera report\" als het nog niet is ingevuld, en tik op Submit. Je hebt een gratis GitHub-account nodig.</string>
+    <string name="report_open_github">Formulier op GitHub openen</string>
+    <string name="report_copied">Rapport gekopieerd. Plak het in het formulier bij \"Camera report\".</string>
+    <string name="report_copied_filled">Rapport gekopieerd en ingevuld in het formulier.</string>
+    <string name="report_other">Op een andere manier delen</string>
+    <string name="report_other_sub">Geen GitHub-account? Deel de tekst met een app naar keuze, bijvoorbeeld door hem naar jezelf te mailen, en plaats hem later.</string>
+    <string name="report_show">Rapport tonen</string>
+    <string name="report_hide">Rapport verbergen</string>
+    <string name="report_privacy">Wel in het rapport: cameramodel en firmware, ondersteunde functies en instellingen, Android-versie en telefoonmodel. Niet in het rapport: serienummers, Bluetooth-adressen, netwerknamen, wachtwoorden, foto\'s of locaties.</string>
+    <string name="report_channel_usb">USB</string>
+    <string name="report_channel_wifi_import">Importeren via wifi</string>
+    <string name="report_channel_wifi_remote">Afstandsbediening</string>
+    <string name="report_channel_bluetooth">Bluetooth</string>
+    <string name="report_open_page">Uitleg wat je moet doen en waar je het naartoe stuurt</string>
+
+    <!-- Over en bronvermelding -->
+    <string name="settings_credits">Over en bronvermelding</string>
+    <string name="settings_credits_sub">Versie %1$s · kaartgegevens © OpenStreetMap-bijdragers</string>
+    <string name="credits_intro">ShutterBuddy is gratis en open source (MIT-licentie). Geen account, geen reclame en geen analytics. De app is niet verbonden aan of goedgekeurd door Sony.</string>
+    <string name="credits_version">Versie %1$s</string>
+    <string name="credits_data">Kaartgegevens</string>
+    <string name="credits_osm">Kaartgegevens © OpenStreetMap-bijdragers, beschikbaar onder de Open Database License (ODbL). De kaarttegels worden geleverd door de OpenStreetMap Foundation.</string>
+    <string name="credits_osm_link">openstreetmap.org/copyright</string>
+    <string name="credits_libs">Opensourcesoftware</string>
+    <string name="credits_source">Broncode en meldingen</string>
+    <string name="credits_trademark">Sony, Alpha en de namen van cameramodellen zijn handelsmerken van Sony Group Corporation.</string>
+    <string name="import_recommended">Aanbevolen</string>
 </resources>

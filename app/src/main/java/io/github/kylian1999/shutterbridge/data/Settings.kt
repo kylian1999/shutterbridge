@@ -25,8 +25,12 @@ data class AppSettings(
 )
 
 class Settings(context: Context) {
+    private val appContext = context.applicationContext
     private val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
-    private val _state = MutableStateFlow(load())
+    /** Shared by every instance, so a change made anywhere (service, widget) shows everywhere. */
+    private val _state: MutableStateFlow<AppSettings> = synchronized(Settings) {
+        shared ?: MutableStateFlow(load()).also { shared = it }
+    }
     val state: StateFlow<AppSettings> = _state
 
     private fun load() = AppSettings(
@@ -61,6 +65,11 @@ class Settings(context: Context) {
             .putBoolean("autoStart", s.autoStart)
             .apply()
         _state.value = s
+        CameraStore.syncFromSettings(appContext, s)
+    }
+
+    private companion object {
+        var shared: MutableStateFlow<AppSettings>? = null
     }
 }
 

@@ -11,6 +11,7 @@ import android.content.IntentSender
 import android.os.Build
 import android.util.Log
 import androidx.annotation.RequiresApi
+import io.github.kylian1999.shutterbridge.data.CameraStore
 import io.github.kylian1999.shutterbridge.data.Settings
 
 /**
@@ -19,7 +20,7 @@ import io.github.kylian1999.shutterbridge.data.Settings
  * instead of all the time. Needs Android 13.
  */
 object CameraPresence {
-    private const val TAG = "ShutterbridgeBle"
+    private const val TAG = "ShutterBuddyBle"
 
     val supported: Boolean get() = Build.VERSION.SDK_INT >= 33
 
@@ -60,6 +61,11 @@ object CameraPresence {
         }) ?: done(false)
     }
 
+    /** Watches every saved camera that is set up, so any of them can start the app. */
+    fun observeAll(context: Context) {
+        CameraStore.current(context).cameras.map { it.bleAddress }.filter { it.isNotBlank() }.forEach { observe(context, it) }
+    }
+
     /** Starts (or restarts, e.g. after an update) watching the camera. */
     fun observe(context: Context, address: String) {
         if (!supported || !isSetUp(context, address)) return
@@ -90,8 +96,20 @@ object CameraPresence {
      */
     internal fun onPresence(context: Context, address: String?, present: Boolean) {
         val app = context.applicationContext
-        val s = Settings(app).state.value
-        if (address != null && !address.equals(s.bleAddress, ignoreCase = true)) return
+        var s = Settings(app).state.value
+        if (address != null && !address.equals(s.bleAddress, ignoreCase = true)) {
+            // Another of your cameras: when it turns on, it becomes the active camera.
+            val other = CameraStore.byAddress(app, address) ?: return
+            if (!present) return
+            Log.i(TAG, "Presence: another saved camera turned on, switching to it")
+            CameraStore.activate(app, other.id)
+            s = Settings(app).state.value
+            pendingOff?.let { main.removeCallbacks(it) }
+            pendingOff = null
+            // Also when the session already runs for the previous camera: it reconnects to this one.
+            if (s.autoStart) LocationService.cameraPresent(app, true)
+            return
+        }
         Log.i(TAG, "Presence: camera ${if (present) "seen" else "gone"}")
         if (present) {
             pendingOff?.let { main.removeCallbacks(it) }

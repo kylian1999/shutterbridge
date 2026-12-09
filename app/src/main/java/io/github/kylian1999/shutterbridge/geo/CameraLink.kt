@@ -275,7 +275,7 @@ class CameraLink(private val context: Context, address: String, private val send
     }
 
     companion object {
-        private const val TAG = "ShutterbridgeBle"
+        private const val TAG = "ShutterBuddyBle"
         private const val SEND_INTERVAL_MS = 5_000L
         private const val MAX_FIX_AGE_MS = 10 * 60_000L
 

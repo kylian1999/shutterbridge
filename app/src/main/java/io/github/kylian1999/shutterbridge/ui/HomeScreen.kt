@@ -27,7 +27,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ArrowDropDown
 import androidx.compose.material.icons.outlined.Bluetooth
+import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.BluetoothConnected
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Map
@@ -36,6 +38,9 @@ import androidx.compose.material.icons.outlined.PlayArrow
 import androidx.compose.material.icons.outlined.Route
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SettingsRemote
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -45,7 +50,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -62,6 +70,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import io.github.kylian1999.shutterbridge.data.CameraList
 import io.github.kylian1999.shutterbridge.data.LastStatus
 import io.github.kylian1999.shutterbridge.data.StatusStore
 import io.github.kylian1999.shutterbridge.geo.CameraLink
@@ -83,12 +92,16 @@ fun HomeScreen(vm: AppViewModel, onNavigate: (Int) -> Unit) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("SHUTTERBRIDGE", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-                Text(greeting(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        val link by CameraLink.state.collectAsStateWithLifecycle()
+        val cameras by vm.cameras.collectAsStateWithLifecycle()
+        Column {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("SHUTTERBUDDY", color = Accent, fontSize = 12.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp,
+                    modifier = Modifier.weight(1f))
+                ConnectionLamp(connectionOf(camera, remote, link))
+                IconButton(onClick = { onNavigate(TAB_SETTINGS) }) { Icon(Icons.Outlined.Settings, tr(R.string.settings_title)) }
             }
-            IconButton(onClick = { onNavigate(TAB_SETTINGS) }) { Icon(Icons.Outlined.Settings, tr(R.string.settings_title)) }
+            Text(greeting(), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
         }
 
         val live = when {
@@ -96,7 +109,10 @@ fun HomeScreen(vm: AppViewModel, onNavigate: (Int) -> Unit) {
             remote is RemoteState.Live -> tr(R.string.home_now_live)
             else -> null
         }
-        CameraHero(status ?: LastStatus(), live) { onNavigate(TAB_IMPORT) }
+        CameraHero(
+            status ?: LastStatus(), live, cameras,
+            onSelect = vm::selectCamera, onManage = { onNavigate(TAB_SETTINGS) },
+        ) { onNavigate(TAB_IMPORT) }
 
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val newCount = (camera as? CameraState.Ready)?.let { vm.newFiles().size }
@@ -122,7 +138,11 @@ fun HomeScreen(vm: AppViewModel, onNavigate: (Int) -> Unit) {
 }
 
 @Composable
-private fun CameraHero(s: LastStatus, live: String?, onClick: () -> Unit) {
+private fun CameraHero(
+    s: LastStatus, live: String?, cameras: CameraList,
+    onSelect: (String) -> Unit, onManage: () -> Unit, onClick: () -> Unit,
+) {
+    var menu by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
             .background(Brush.linearGradient(listOf(Color(0xFF3A2414), Color(0xFF1B1C20), Color(0xFF16171A))))
@@ -135,7 +155,27 @@ private fun CameraHero(s: LastStatus, live: String?, onClick: () -> Unit) {
             }
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
-                Text(s.model.ifBlank { tr(R.string.home_your_camera) }, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                val title = cameras.active?.label ?: s.model.ifBlank { tr(R.string.home_your_camera) }
+                Box {
+                    Row(
+                        Modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = cameras.cameras.isNotEmpty()) { menu = true },
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(title, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        if (cameras.cameras.isNotEmpty()) Icon(Icons.Outlined.ArrowDropDown, tr(R.string.cameras_switch), tint = Muted)
+                    }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                        cameras.cameras.forEach { cam ->
+                            DropdownMenuItem(
+                                text = { Text(cam.label, fontWeight = if (cam.id == cameras.activeId) FontWeight.Bold else FontWeight.Normal) },
+                                leadingIcon = { if (cam.id == cameras.activeId) Icon(Icons.Outlined.Check, null, tint = Accent) },
+                                onClick = { menu = false; onSelect(cam.id) },
+                            )
+                        }
+                        HorizontalDivider()
+                        DropdownMenuItem(text = { Text(tr(R.string.cameras_manage)) }, onClick = { menu = false; onManage() })
+                    }
+                }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (live != null) {
                         Box(Modifier.size(8.dp).clip(CircleShape).background(Ok))

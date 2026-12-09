@@ -113,7 +113,7 @@ class RemoteCamera private constructor(private val ptp: PtpIp) : Closeable {
     override fun close() = ptp.close()
 
     companion object {
-        private const val TAG = "Shutterbridge"
+        private const val TAG = "ShutterBuddy"
         private const val GET_OBJECT = 0x1009
         private const val SDIO_CONNECT = 0x9201
         private const val SDIO_GET_EXT_DEVICE_INFO = 0x9202
@@ -128,7 +128,7 @@ class RemoteCamera private constructor(private val ptp: PtpIp) : Closeable {
         const val BUTTON_MOVIE = 0xD2C8
 
         fun open(factory: SocketFactory, host: String): RemoteCamera {
-            val ptp = PtpIp.connect(factory, host, "Shutterbridge")
+            val ptp = PtpIp.connect(factory, host, "ShutterBuddy")
             val cam = RemoteCamera(ptp)
             try {
                 return cam.also { it.start() }

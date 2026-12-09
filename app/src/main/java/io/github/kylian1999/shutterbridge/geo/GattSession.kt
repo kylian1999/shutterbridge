@@ -191,7 +191,7 @@ class GattSession(
     }
 
     companion object {
-        private const val TAG = "ShutterbridgeBle"
+        private const val TAG = "ShutterBuddyBle"
         private const val OP_TIMEOUT_MS = 5_000L
     }
 }

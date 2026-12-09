@@ -1,6 +1,6 @@
-# Shutterbridge
+# ShutterBuddy
 
-An open-source Android companion app for **Sony Camera's**. It imports photos and videos,
+**The companion app for your Sony camera.** An open-source Android app for Sony cameras. It imports photos and videos,
 works as a remote control with live view, and sends your phone's location to the camera. No
 Sony account or Sony app needed.
 
@@ -18,13 +18,16 @@ Sony account or Sony app needed.
 - **Bluetooth shutter remote.** Take photos and start or stop video over Bluetooth only: no Wi-Fi, and the
   phone keeps its internet. Also available as a button on the home screen widget.
 - **Starts when the camera turns on** (Android 13+). The paired camera becomes a companion device, so
-  Android starts Shutterbridge in the background when the camera turns on and stops it when it turns off.
+  Android starts ShutterBuddy in the background when the camera turns on and stops it when it turns off.
   Nothing runs in the background otherwise.
 - **Wi-Fi details over Bluetooth** (newer cameras, untested). Cameras that can switch their Wi-Fi on over
   Bluetooth (service `8000CC00`, characteristic `CC08`) hand over their network name and password, so there is
   nothing to type. The ZV-E10 cannot: it returns an empty name, so there the details are entered once.
 - **Remote control with live view** (camera in *Smartphone Connect*). Set aperture, shutter speed, ISO,
   exposure compensation, white balance and focus mode. Take photos, and start or stop video recording.
+- **Your cameras.** Keep a list of all your cameras, each with its own Bluetooth pairing and Wi-Fi
+  details. A camera you connect is added by itself; switch cameras from the overview screen. With
+  "start when the camera turns on" set up, a saved camera that turns on becomes the active one.
 - **Map** of your route and your geotagged shots, by day (OpenStreetMap).
 - **Overview screen and home screen widget.** See the camera's battery and free space, the
   Bluetooth link, and a one-tap route switch.
@@ -39,8 +42,10 @@ Sony account or Sony app needed.
 
 Sony uses the same protocols across many models, so much more than the ZV-E10 should work. Only
 the ZV-E10 has been tested so far. **Have another Sony camera? Please help:** connect it, then go to
-Settings → *Share camera report* and attach the report to a
-[camera report issue](../../issues/new?template=camera-report.yml). The report says which
+Settings → *Camera report*. That page walks you through it: it shows which connection types are in the
+report so far, lets you read the report, and opens a
+[camera report issue](../../issues/new?template=camera-report.yml) on GitHub with the report copied (and
+filled in when it fits). You need a free GitHub account. The report says which
 operations, settings and Bluetooth services your camera offers. It contains no serial numbers,
 addresses, network names or passwords.
 
@@ -52,7 +57,7 @@ addresses, network names or passwords.
 | Older models with PlayMemories apps (a6000, a7 II, RX100 III–V) | likely | ❌ different protocol | ❌ different protocol | ❌ no Bluetooth location |
 
 "Likely" means the model uses the same protocol family as the ZV-E10, but nobody has
-tested it with Shutterbridge yet.
+tested it with ShutterBuddy yet.
 
 For comparison, see the [ZV-E10 reference report](docs/camera-reports/ZV-E10.txt).
 
@@ -97,6 +102,18 @@ Deleting files over Wi-Fi is not possible on the ZV-E10: the camera opens the ca
 
 Everything stays on your phone. The app has no account, no analytics and no server. Network
 traffic goes only to the camera and, for the map, to OpenStreetMap tile servers.
+
+## Credits
+
+- Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors, available under the
+  Open Database License (ODbL). Map tiles are served by the OpenStreetMap Foundation; the app follows its
+  [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) (it identifies itself and caches tiles).
+- [osmdroid](https://github.com/osmdroid/osmdroid) (Apache License 2.0) for the map view.
+- Jetpack Compose, AndroidX and Glance (Apache License 2.0), Kotlin and kotlinx.coroutines (Apache License 2.0),
+  Material icons (Apache License 2.0).
+
+The same credits are in the app under Settings → *About and credits*, and the map itself shows
+"© OpenStreetMap contributors".
 
 ## License
 

@@ -155,7 +155,7 @@ class WifiCamera private constructor(private val ptp: PtpIp) : CameraSource {
     private fun check(ok: Boolean, message: String) { if (!ok) throw IOException(message) }
 
     companion object {
-        private const val TAG = "Shutterbridge"
+        private const val TAG = "ShutterBuddy"
         private const val GET_DEVICE_INFO = 0x1001
         private const val GET_STORAGE_IDS = 0x1004
         private const val GET_OBJECT_HANDLES = 0x1007
@@ -178,7 +178,7 @@ class WifiCamera private constructor(private val ptp: PtpIp) : CameraSource {
         private const val CHUNK = 2L * 1024 * 1024
 
         fun open(factory: SocketFactory, host: String): WifiCamera {
-            val ptp = PtpIp.connect(factory, host, "Shutterbridge")
+            val ptp = PtpIp.connect(factory, host, "ShutterBuddy")
             val cam = WifiCamera(ptp)
             try {
                 return cam.also { it.start() }

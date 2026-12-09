@@ -43,6 +43,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -223,7 +224,16 @@ fun LocationScreen(vm: AppViewModel) {
 
 @Composable
 fun SettingsScreen(vm: AppViewModel) {
+    var page by rememberSaveable { mutableStateOf(SettingsPage.MAIN) }
+    androidx.activity.compose.BackHandler(enabled = page != SettingsPage.MAIN) { page = SettingsPage.MAIN }
+    when (page) {
+        SettingsPage.CAMERAS -> return CamerasPage(vm) { page = SettingsPage.MAIN }
+        SettingsPage.REPORT -> return ReportPage { page = SettingsPage.MAIN }
+        SettingsPage.CREDITS -> return CreditsPage { page = SettingsPage.MAIN }
+        SettingsPage.MAIN -> Unit
+    }
     val s by vm.settings.state.collectAsStateWithLifecycle()
+    val cameras by vm.cameras.collectAsStateWithLifecycle()
     var confirmReset by remember { mutableStateOf(false) }
 
     Column(
@@ -231,6 +241,13 @@ fun SettingsScreen(vm: AppViewModel) {
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(tr(R.string.settings_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+
+        Section(tr(R.string.settings_cameras)) {
+            NavRow(
+                tr(R.string.settings_cameras),
+                cameras.active?.let { tr(R.string.settings_cameras_sub, cameras.cameras.size, it.label) } ?: tr(R.string.settings_cameras_none),
+            ) { page = SettingsPage.CAMERAS }
+        }
 
         Section(tr(R.string.settings_import)) {
             SwitchRow(tr(R.string.settings_raw), tr(R.string.settings_raw_where, Importer.rawFolder(StatusStore.load(LocalContext.current).model.ifBlank { "…" })), s.importRaw) { v ->
@@ -299,19 +316,11 @@ fun SettingsScreen(vm: AppViewModel) {
         }
 
         Section(tr(R.string.settings_compat)) {
-            val context = LocalContext.current
-            val hasReport = remember { Diagnostics.hasAny(context) }
-            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text(tr(R.string.settings_report))
-                    Text(tr(if (hasReport) R.string.settings_report_sub else R.string.settings_report_empty), color = Muted, fontSize = 13.sp)
-                }
-                OutlinedButton(onClick = { Diagnostics.share(context) }, enabled = hasReport) { Text(tr(R.string.action_share)) }
-            }
+            NavRow(tr(R.string.report_title), tr(R.string.report_open_page)) { page = SettingsPage.REPORT }
         }
 
         Section(tr(R.string.settings_about)) {
-            Text(tr(R.string.settings_about_text, "0.3"), color = Muted, fontSize = 13.sp, modifier = Modifier.padding(vertical = 12.dp))
+            NavRow(tr(R.string.settings_credits), tr(R.string.settings_credits_sub, appVersion(LocalContext.current))) { page = SettingsPage.CREDITS }
         }
     }
 
@@ -323,6 +332,8 @@ fun SettingsScreen(vm: AppViewModel) {
         dismissButton = { TextButton(onClick = { confirmReset = false }) { Text(tr(R.string.action_cancel)) } },
     )
 }
+
+private enum class SettingsPage { MAIN, CAMERAS, REPORT, CREDITS }
 
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {

@@ -1,5 +1,9 @@
 package io.github.kylian1999.shutterbridge.ui
 
+import androidx.compose.foundation.clickable
+
+import androidx.compose.foundation.background
+
 import io.github.kylian1999.shutterbridge.trp
 import io.github.kylian1999.shutterbridge.tr
 import io.github.kylian1999.shutterbridge.R
@@ -98,7 +102,17 @@ fun MapScreen(vm: AppViewModel) {
             tr(R.string.map_points, trp(R.plurals.map_shots, media.size), fixes.size),
             color = Muted, fontSize = 13.sp, modifier = Modifier.padding(start = 20.dp, top = 4.dp, bottom = 8.dp),
         )
-        OsmMap(fixes, media, Modifier.fillMaxSize().clipToBounds()) { m -> open(context, m) }
+        androidx.compose.foundation.layout.Box(Modifier.fillMaxSize()) {
+            OsmMap(fixes, media, Modifier.fillMaxSize().clipToBounds()) { m -> open(context, m) }
+            // Required by OpenStreetMap: credit the map data on the map itself.
+            Text(
+                tr(R.string.map_attribution), fontSize = 11.sp, color = androidx.compose.ui.graphics.Color(0xFF333333),
+                modifier = Modifier.align(androidx.compose.ui.Alignment.BottomEnd)
+                    .background(androidx.compose.ui.graphics.Color.White.copy(alpha = 0.8f))
+                    .clickable { openUrl(context, "https://www.openstreetmap.org/copyright") }
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+        }
     }
 }
 

@@ -1,5 +1,5 @@
 name: Camera report
-description: Tell us how Shutterbridge works with your Sony camera
+description: Tell us how ShutterBuddy works with your Sony camera
 title: "Camera report: <model>"
 labels: ["camera support"]
 body:
@@ -29,7 +29,7 @@ body:
     id: report
     attributes:
       label: Camera report
-      description: In the app go to Settings → Share camera report, and paste the text here.
+      description: In the app go to Settings → Camera report → Open the form on GitHub. The report is copied; paste it here if it is not filled in yet.
       render: text
     validations:
       required: true

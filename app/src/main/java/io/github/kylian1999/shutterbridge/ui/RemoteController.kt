@@ -160,7 +160,7 @@ class RemoteController(private val app: Application, private val scope: Coroutin
     }
 
     companion object {
-        private const val TAG = "Shutterbridge"
+        private const val TAG = "ShutterBuddy"
         private const val REFRESH_MS = 700L
     }
 }

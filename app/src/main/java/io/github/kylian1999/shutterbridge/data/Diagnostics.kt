@@ -42,17 +42,46 @@ object Diagnostics {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()
         val head = listOf(
-            "Shutterbridge $version",
+            "ShutterBuddy $version",
             "Android ${Build.VERSION.RELEASE} (API ${Build.VERSION.SDK_INT}), ${Build.MANUFACTURER} ${Build.MODEL}",
         )
-        val sections = listOf("usb", "wifi-import", "wifi-remote", "bluetooth").mapNotNull { prefs.getString(it, null) }
+        val sections = CHANNELS.mapNotNull { prefs.getString(it, null) }
         return (head + "" + sections.joinToString("\n\n")).joinToString("\n")
     }
+
+    /** The connection types this report covers so far, and whether each has been recorded. */
+    fun channels(context: Context): Map<String, Boolean> {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return CHANNELS.associateWith { prefs.contains(it) }
+    }
+
+    /** "Model: Sony ZV-E10, firmware 2.00" from the report, for the issue title. */
+    fun modelLine(context: Context): String? =
+        report(context).lineSequence().firstOrNull { it.startsWith("Model: ") }?.removePrefix("Model: ")
+
+    /**
+     * The GitHub form for a camera report, filled in where the address stays short enough;
+     * a long report does not fit and is pasted by hand.
+     */
+    fun issueUrl(context: Context, withReport: Boolean): String {
+        val enc = { v: String -> java.net.URLEncoder.encode(v, "UTF-8") }
+        val base = "$REPO_URL/issues/new?template=camera-report.yml"
+        val model = modelLine(context)?.let { "&model=" + enc(it) + "&title=" + enc("Camera report: $it") } ?: ""
+        val report = if (withReport) "&report=" + enc(report(context)) else ""
+        return base + model + report
+    }
+
+    /** True when the whole report fits in the form's web address. */
+    fun fitsInUrl(context: Context): Boolean = issueUrl(context, true).length <= MAX_URL
+
+    const val REPO_URL = "https://github.com/kylian1999/shutterbridge"
+    private const val MAX_URL = 7000
+    private val CHANNELS = listOf("usb", "wifi-import", "wifi-remote", "bluetooth")
 
     fun share(context: Context) {
         val send = Intent(Intent.ACTION_SEND)
             .setType("text/plain")
-            .putExtra(Intent.EXTRA_SUBJECT, "Shutterbridge camera report")
+            .putExtra(Intent.EXTRA_SUBJECT, "ShutterBuddy camera report")
             .putExtra(Intent.EXTRA_TEXT, report(context))
         context.startActivity(Intent.createChooser(send, null).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }

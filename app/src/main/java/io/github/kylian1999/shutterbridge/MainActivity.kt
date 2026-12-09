@@ -89,6 +89,8 @@ class MainActivity : ComponentActivity() {
                     },
                 ) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) {
+                        // Declared before the screens, so a screen's own back handling (settings pages) wins.
+                        BackHandler(enabled = tab != TAB_HOME) { tab = TAB_HOME }
                         when (tab) {
                             TAB_HOME -> HomeScreen(vm) { tab = it }
                             TAB_IMPORT -> CameraScreen(vm)
@@ -97,7 +99,6 @@ class MainActivity : ComponentActivity() {
                             TAB_LOCATION -> LocationScreen(vm)
                             else -> SettingsScreen(vm)
                         }
-                        BackHandler(enabled = tab != TAB_HOME) { tab = if (tab == TAB_SETTINGS) TAB_HOME else TAB_HOME }
                     }
                     ImportDialog(vm)
                 }
