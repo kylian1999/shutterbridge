@@ -34,6 +34,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,17 +59,22 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         handleUsbIntent(intent)
         setContent {
-            AppTheme {
+            val prefs by vm.settings.state.collectAsStateWithLifecycle()
+            val theme = remember(prefs.theme, prefs.accent) {
+                io.github.kylian1999.shutterbridge.ui.sbTheme(io.github.kylian1999.shutterbridge.ui.ThemeId.of(prefs.theme), prefs.accent)
+            }
+            // Light themes need dark status bar icons.
+            LaunchedEffect(theme.id.dark) {
+                val clear = android.graphics.Color.TRANSPARENT
+                val style = if (theme.id.dark) androidx.activity.SystemBarStyle.dark(clear) else androidx.activity.SystemBarStyle.light(clear, clear)
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
+            AppTheme(theme) {
                 var tab by rememberSaveable { mutableIntStateOf(TAB_HOME) }
                 // A camera plugged in over USB opens the import screen.
                 val cameraState by vm.cameraState.collectAsStateWithLifecycle()
                 val usbReading = (cameraState as? io.github.kylian1999.shutterbridge.ui.CameraState.Reading)?.viaWifi == false
                 LaunchedEffect(usbReading) { if (usbReading) tab = TAB_IMPORT }
-                val importing by vm.importState.collectAsStateWithLifecycle()
-                LaunchedEffect(importing is ImportState.Running) {
-                    if (importing is ImportState.Running) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                }
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
                     bottomBar = {
@@ -78,7 +84,6 @@ class MainActivity : ComponentActivity() {
                                 Triple(tr(R.string.tab_import), Icons.Outlined.PhotoCamera, TAB_IMPORT),
                                 Triple(tr(R.string.tab_remote), Icons.Outlined.SettingsRemote, TAB_REMOTE),
                                 Triple(tr(R.string.tab_map), Icons.Outlined.Map, TAB_MAP),
-                                Triple(tr(R.string.tab_location), Icons.Outlined.LocationOn, TAB_LOCATION),
                             ).forEach { (label, icon, i) ->
                                 NavigationBarItem(
                                     selected = tab == i, onClick = { tab = i },
@@ -90,14 +95,14 @@ class MainActivity : ComponentActivity() {
                 ) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) {
                         // Declared before the screens, so a screen's own back handling (settings pages) wins.
-                        BackHandler(enabled = tab != TAB_HOME) { tab = TAB_HOME }
+                        BackHandler(enabled = tab != TAB_HOME) { tab = if (tab == TAB_LOCATION) TAB_SETTINGS else TAB_HOME }
                         when (tab) {
                             TAB_HOME -> HomeScreen(vm) { tab = it }
                             TAB_IMPORT -> CameraScreen(vm)
                             TAB_REMOTE -> RemoteScreen(vm)
                             TAB_MAP -> MapScreen(vm)
-                            TAB_LOCATION -> LocationScreen(vm)
-                            else -> SettingsScreen(vm)
+                            TAB_LOCATION -> LocationScreen(vm) { tab = TAB_SETTINGS }
+                            else -> SettingsScreen(vm) { tab = TAB_LOCATION }
                         }
                     }
                     ImportDialog(vm)

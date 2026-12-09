@@ -6,14 +6,14 @@ plugins {
 
 android {
     namespace = "io.github.kylian1999.shutterbridge"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "io.github.kylian1999.shutterbridge"
         minSdk = 29
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -21,9 +21,13 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
-            // Signed with the debug key so the APK can be installed directly.
-            signingConfig = signingConfigs.getByName("debug")
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Unsigned: scripts/release.sh signs it with the release key.
+        }
+        debug {
+            // Installs next to the release build instead of over it.
+            applicationIdSuffix = ".debug"
+            resValue("string", "app_name", "ShutterBuddy debug")
         }
     }
     compileOptions {
@@ -50,6 +54,11 @@ dependencies {
     // Home screen widget.
     implementation("androidx.glance:glance-appwidget:1.1.1")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
+    // QR code scanner for the camera's Wi-Fi details: CameraX for the picture, ZXing to decode.
+    implementation("androidx.camera:camera-camera2:1.4.2")
+    implementation("androidx.camera:camera-lifecycle:1.4.2")
+    implementation("androidx.camera:camera-view:1.4.2")
+    implementation("com.google.zxing:core:3.5.3")
 
     testImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.6.2")

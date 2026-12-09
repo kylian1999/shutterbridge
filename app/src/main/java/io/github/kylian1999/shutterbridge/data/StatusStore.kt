@@ -14,6 +14,12 @@ data class LastStatus(
     val shotsLeft: Long? = null,
     val via: String = "",
     val time: Long = 0,
+    val firmware: String = "",
+    /** Photos and videos on the card, and how many of them are not on the phone yet. */
+    val cardFiles: Int? = null,
+    val newFiles: Int? = null,
+    /** When the camera's card was last read. */
+    val cardTime: Long = 0,
 )
 
 object StatusStore {
@@ -36,6 +42,10 @@ object StatusStore {
             shotsLeft = long("shots"),
             via = p.getString("via", "")!!,
             time = p.getLong("time", 0),
+            firmware = p.getString("firmware", "")!!,
+            cardFiles = if (p.contains("cardFiles")) p.getInt("cardFiles", 0) else null,
+            newFiles = if (p.contains("newFiles")) p.getInt("newFiles", 0) else null,
+            cardTime = p.getLong("cardTime", 0),
         )
     }
 
@@ -51,6 +61,24 @@ object StatusStore {
         _state.value = load(context)
         Widgets.update(context)
         CameraStore.seen(context, model, via, battery, free, capacity)
+    }
+
+    /** What is on the card, after reading it; and the firmware the camera reported. */
+    fun saveCard(context: Context, model: String, firmware: String?, files: Int, newFiles: Int) {
+        val e = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+        if (load(context).model != model) e.remove("battery").remove("shots")
+        e.putString("model", model).putInt("cardFiles", files).putInt("newFiles", newFiles)
+            .putLong("cardTime", System.currentTimeMillis())
+        firmware?.let { e.putString("firmware", it) }
+        e.apply()
+        _state.value = load(context)
+        Widgets.update(context)
+    }
+
+    /** Fewer files are new after an import. */
+    fun updateNew(context: Context, newFiles: Int) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("newFiles", newFiles).apply()
+        _state.value = load(context)
     }
 
     /** Shows another camera's last status, e.g. after switching cameras. */

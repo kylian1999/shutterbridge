@@ -61,7 +61,42 @@ class PtpIp private constructor(
      * Sends operation [code] with [params]. Data the camera returns is collected and returned,
      * or, with [sink], written to it as it arrives (then [PtpResult.data] is empty).
      */
-    fun operation(code: Int, vararg params: Int, sink: OutputStream? = null): PtpResult {
+    /** False once a request failed or the connection was closed: then every request fails at once. */
+    val alive: Boolean get() = !closed
+
+    fun operation(code: Int, vararg params: Int, sink: OutputStream? = null): PtpResult =
+        CameraIo.locked {
+            if (closed) throw java.io.IOException(io.github.kylian1999.shutterbridge.tr(io.github.kylian1999.shutterbridge.R.string.err_connection_lost))
+            try {
+                traced(code, *params, sink = sink)
+            } catch (e: java.io.IOException) {
+                // A timeout or lost connection leaves requests and answers out of step: a late
+                // answer would be taken for the next request's. Drop the connection instead.
+                abort()
+                throw e
+            }
+        }
+
+    private fun traced(code: Int, vararg params: Int, sink: OutputStream?): PtpResult =
+        run {
+            if (!io.github.kylian1999.shutterbridge.data.DiagLog.on) return@run operationNow(code, *params, sink = sink)
+            val started = android.os.SystemClock.elapsedRealtime()
+            val args = params.joinToString(",") { "%X".format(it) }
+            try {
+                operationNow(code, *params, sink = sink).also { r ->
+                    io.github.kylian1999.shutterbridge.data.DiagLog.trace("ptp") {
+                        "%04X(%s) -> %04X %dB %dms".format(code, args, r.code, r.data.size, android.os.SystemClock.elapsedRealtime() - started)
+                    }
+                }
+            } catch (e: Exception) {
+                io.github.kylian1999.shutterbridge.data.DiagLog.trace("ptp") {
+                    "%04X(%s) FAILED after %dms: %s".format(code, args, android.os.SystemClock.elapsedRealtime() - started, e)
+                }
+                throw e
+            }
+        }
+
+    private fun operationNow(code: Int, vararg params: Int, sink: OutputStream? = null): PtpResult {
         val tid = ++transaction
         val body = ByteBuffer.allocate(10 + 4 * params.size).order(ByteOrder.LITTLE_ENDIAN)
             .putInt(DATAPHASE_NONE_OR_IN).putShort(code.toShort()).putInt(tid)
@@ -99,7 +134,10 @@ class PtpIp private constructor(
     }
 
     /** Sends operation [code] with a data phase to the camera (e.g. setting a property). */
-    fun operationOut(code: Int, data: ByteArray, vararg params: Int): PtpResult {
+    fun operationOut(code: Int, data: ByteArray, vararg params: Int): PtpResult =
+        CameraIo.locked { operationOutNow(code, data, *params) }
+
+    private fun operationOutNow(code: Int, data: ByteArray, vararg params: Int): PtpResult {
         val tid = ++transaction
         val body = ByteBuffer.allocate(10 + 4 * params.size).order(ByteOrder.LITTLE_ENDIAN)
             .putInt(DATAPHASE_OUT).putShort(code.toShort()).putInt(tid)
@@ -121,6 +159,13 @@ class PtpIp private constructor(
             }
             input.skipFully(remaining)
         }
+    }
+
+    /** Drops the connection at once, also while another thread waits for the camera. */
+    fun abort() {
+        closed = true
+        runCatching { command.close() }
+        runCatching { event.close() }
     }
 
     override fun close() {
@@ -195,7 +240,8 @@ class PtpIp private constructor(
                 tcpNoDelay = true
                 receiveBufferSize = 4 * 1024 * 1024
                 connect(InetSocketAddress(host, port), timeoutMs)
-                soTimeout = 60_000
+                // A stalled camera ends a request after this, instead of hanging the import.
+                soTimeout = 45_000
             }
 
         private fun packet(type: Int, payload: ByteArray): ByteArray =

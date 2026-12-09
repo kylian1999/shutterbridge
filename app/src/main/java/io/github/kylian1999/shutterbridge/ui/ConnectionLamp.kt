@@ -32,8 +32,9 @@ import io.github.kylian1999.shutterbridge.R
 import io.github.kylian1999.shutterbridge.geo.LinkState
 import io.github.kylian1999.shutterbridge.tr
 
-val LampGreen = Color(0xFF3DDC84)
-val LampRed = Color(0xFFFF453A)
+val LampGreen: Color @Composable @androidx.compose.runtime.ReadOnlyComposable get() =
+    if (LocalSb.current.id == ThemeId.ORIGINAL) Color(0xFF3DDC84) else LocalSb.current.c.ok
+val LampRed: Color @Composable @androidx.compose.runtime.ReadOnlyComposable get() = LocalSb.current.c.bad
 
 enum class Lamp { CONNECTED, CONNECTING, OFFLINE }
 
@@ -44,10 +45,12 @@ fun connectionOf(camera: CameraState, remote: RemoteState, link: LinkState): Con
     val how = buildList {
         if (camera is CameraState.Ready) add(tr(if (camera.viaWifi) R.string.lamp_via_wifi else R.string.lamp_via_usb))
         if (remote is RemoteState.Live) add(tr(R.string.lamp_via_live))
-        if (link is LinkState.Connected) add(tr(R.string.lamp_via_bluetooth))
+        // Connecting = linked over Bluetooth, waiting for the camera to take the location.
+        if (link is LinkState.Connected || link is LinkState.Connecting) add(tr(R.string.lamp_via_bluetooth))
     }
+    // Only what the user started counts as connecting; the Bluetooth link waits in the background.
     val connecting = camera is CameraState.Reading || camera is CameraState.WaitingForPermission ||
-        remote is RemoteState.Connecting || link is LinkState.Connecting
+        remote is RemoteState.Connecting
     return Connection(
         when {
             how.isNotEmpty() -> Lamp.CONNECTED

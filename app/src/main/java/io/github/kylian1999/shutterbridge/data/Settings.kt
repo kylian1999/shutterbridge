@@ -22,6 +22,12 @@ data class AppSettings(
     val locationToCamera: Boolean = false,
     /** Start in the background when the paired camera turns on, stop when it turns off. */
     val autoStart: Boolean = true,
+    /** Import new photos and videos by itself as soon as a camera is connected (USB or Wi-Fi). */
+    val autoImport: Boolean = false,
+    /** The look of the app: one of the theme keys in ui/Theme.kt. */
+    val theme: String = "original",
+    /** The accent color of the original theme, as an index into its color list. */
+    val accent: Int = 0,
 )
 
 class Settings(context: Context) {
@@ -46,6 +52,10 @@ class Settings(context: Context) {
         bleName = prefs.getString("bleName", "")!!,
         locationToCamera = prefs.getBoolean("locationToCamera", false),
         autoStart = prefs.getBoolean("autoStart", true),
+        // New key: the first version had it on for a test; everyone starts with it off.
+        autoImport = prefs.getBoolean("autoImportOn", false),
+        theme = prefs.getString("theme", "original")!!,
+        accent = prefs.getInt("accent", 0),
     )
 
     fun update(change: (AppSettings) -> AppSettings) {
@@ -63,6 +73,9 @@ class Settings(context: Context) {
             .putString("bleName", s.bleName)
             .putBoolean("locationToCamera", s.locationToCamera)
             .putBoolean("autoStart", s.autoStart)
+            .putBoolean("autoImportOn", s.autoImport)
+            .putString("theme", s.theme)
+            .putInt("accent", s.accent)
             .apply()
         _state.value = s
         CameraStore.syncFromSettings(appContext, s)

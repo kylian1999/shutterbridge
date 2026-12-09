@@ -1,0 +1,8 @@
+- Nieuwe naam: ShutterBuddy
+- Zeven thema's, elk met een eigen beginscherm; het origineel in acht kleuren
+- Importeren op de achtergrond met voortgang; gaat verder na een verbroken wifi-verbinding
+- Kaart en miniaturen meteen zichtbaar van de vorige keer, ververst op de achtergrond
+- Scan de QR-code van de camera voor de wifi-gegevens
+- Jouw camera's: sla er meerdere op en wissel ertussen
+- Foto maken op het beginscherm; route-schakelaar op de kaart
+- Optioneel automatisch importeren en uitgebreide diagnose

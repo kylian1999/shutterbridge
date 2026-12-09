@@ -9,7 +9,7 @@ Sony account or Sony app needed.
 ## Features
 
 - **Import over USB (MTP) or Wi-Fi.** Browse the card by day, see what is new, and import JPG, RAW (ARW)
-  and MP4 files. New files land in `DCIM/<model>` (for example `DCIM/ZV-E10`); RAW files go to `Documents/<model> RAW`.
+  and MP4 files, or let the app import new files by itself as soon as the camera is connected. New files land in `DCIM/<model>` (for example `DCIM/ZV-E10`); RAW files go to `Documents/<model> RAW`.
 - **Geotagging.** The app can record your route while you shoot. On import it writes the
   location into JPG EXIF data and MP4 files, and saves an `.xmp` sidecar next to each RAW file.
   It uses the time zone of the place where you were.
@@ -31,7 +31,17 @@ Sony account or Sony app needed.
 - **Map** of your route and your geotagged shots, by day (OpenStreetMap).
 - **Overview screen and home screen widget.** See the camera's battery and free space, the
   Bluetooth link, and a one-tap route switch.
+- **Themes.** Seven looks, each with its own home screen: Original (in eight colors), Viewfinder,
+  Contact sheet, Field map, Light meter, Vlog and Night red (red on black, for shooting in the dark).
 - English and Dutch.
+
+## Download
+
+Get the APK from [Releases](https://github.com/kylian1999/shutterbuddy/releases/latest) and open it on your phone
+(allow installing from your browser or file manager when Android asks). New versions install over the old one.
+
+The release APK is signed with the ShutterBuddy key (SHA-256 of the certificate:
+`96:9E:4A:3E:C6:5B:54:BF:5B:0E:E3:1D:32:06:50:7A:92:11:D0:23:8F:5C:13:50:26:68:69:12:99:04:82:22`).
 
 ## Requirements
 
@@ -69,6 +79,8 @@ For comparison, see the [ZV-E10 reference report](docs/camera-reports/ZV-E10.txt
 ```
 
 The build needs JDK 17 and the Android SDK (set `sdk.dir` in `local.properties` or `ANDROID_HOME`).
+The debug build installs as a separate app ("ShutterBuddy debug"). Release builds are unsigned;
+`scripts/release.sh` signs them with the release key, which is kept outside the repository.
 
 ## Using it
 
@@ -109,6 +121,8 @@ traffic goes only to the camera and, for the map, to OpenStreetMap tile servers.
   Open Database License (ODbL). Map tiles are served by the OpenStreetMap Foundation; the app follows its
   [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) (it identifies itself and caches tiles).
 - [osmdroid](https://github.com/osmdroid/osmdroid) (Apache License 2.0) for the map view.
+- Fonts: Barlow Semi Condensed, Archivo, Familjen Grotesk, Chivo, Bricolage Grotesque and Red Hat
+  Display, under the SIL Open Font License 1.1 (licences in `app/src/main/assets/licenses`).
 - Jetpack Compose, AndroidX and Glance (Apache License 2.0), Kotlin and kotlinx.coroutines (Apache License 2.0),
   Material icons (Apache License 2.0).
 

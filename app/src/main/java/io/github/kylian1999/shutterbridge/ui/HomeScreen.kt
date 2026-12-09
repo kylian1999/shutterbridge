@@ -11,6 +11,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -87,6 +89,8 @@ fun HomeScreen(vm: AppViewModel, onNavigate: (Int) -> Unit) {
     val remote by vm.remote.state.collectAsStateWithLifecycle()
     val overview by vm.overview.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.loadOverview() }
+    val themeId = LocalSb.current.id
+    if (themeId != ThemeId.ORIGINAL) return ThemedHome(vm, themeId, onNavigate)
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
@@ -117,7 +121,16 @@ fun HomeScreen(vm: AppViewModel, onNavigate: (Int) -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             val newCount = (camera as? CameraState.Ready)?.let { vm.newFiles().size }
             QuickAction(Icons.Outlined.Download, tr(R.string.tab_import), newCount?.let { tr(R.string.home_new, it) } ?: tr(R.string.home_usb_or_wifi), Modifier.weight(1f)) { onNavigate(TAB_IMPORT) }
-            QuickAction(Icons.Outlined.SettingsRemote, tr(R.string.tab_remote), tr(if (remote is RemoteState.Live) R.string.home_live else R.string.home_live_view), Modifier.weight(1f)) { onNavigate(TAB_REMOTE) }
+            // One tap, one photo: over Bluetooth, or through the live remote session when that runs.
+            val bleRemote by io.github.kylian1999.shutterbridge.geo.CameraLink.remote.collectAsStateWithLifecycle()
+            val context = LocalContext.current
+            val canShoot = bleRemote.available || remote is RemoteState.Live
+            QuickAction(Icons.Outlined.PhotoCamera, tr(R.string.home_take_photo),
+                tr(if (canShoot) R.string.home_take_photo_ready else R.string.home_take_photo_off), Modifier.weight(1f)) {
+                val sent = if (remote is RemoteState.Live) { vm.remote.takePhoto(); true }
+                    else io.github.kylian1999.shutterbridge.geo.CameraLink.current?.shutter() == true
+                if (!sent) android.widget.Toast.makeText(context, tr(R.string.shutter_not_connected), android.widget.Toast.LENGTH_SHORT).show()
+            }
             QuickAction(Icons.Outlined.Map, tr(R.string.tab_map), tr(R.string.home_places, overview.placedCount), Modifier.weight(1f)) { onNavigate(TAB_MAP) }
         }
 
@@ -145,7 +158,7 @@ private fun CameraHero(
     var menu by remember { mutableStateOf(false) }
     Column(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(28.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF3A2414), Color(0xFF1B1C20), Color(0xFF16171A))))
+            .background(Brush.linearGradient(listOf(LocalSb.current.c.extra, Color(0xFF1B1C20), Color(0xFF16171A))))
             .clickable(onClick = onClick).padding(22.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
@@ -187,11 +200,27 @@ private fun CameraHero(
         }
         Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
             Gauge(tr(R.string.battery), s.battery?.let { "$it%" } ?: "--", s.battery?.let { it / 100f },
-                if ((s.battery ?: 100) <= 20) Color(0xFFFF5A4D) else Ok, Modifier.weight(1f))
+                if ((s.battery ?: 100) <= 20) Color(0xFFFF5A4D) else Ok, Modifier.weight(1f),
+                if (s.battery == null && s.model.isNotBlank()) tr(R.string.home_battery_hint) else null)
             val used = if (s.freeBytes != null && s.capacityBytes != null && s.capacityBytes > 0)
                 1f - s.freeBytes.toFloat() / s.capacityBytes else null
-            Gauge(tr(R.string.card), s.freeBytes?.let { tr(R.string.free, formatBytes(it)) } ?: "--", used, Accent, Modifier.weight(1f),
-                s.capacityBytes?.let { tr(R.string.of_capacity, formatBytes(it)) } ?: s.shotsLeft?.let { tr(R.string.shots_left, it.toInt()) })
+            val knownCard = (s.capacityBytes ?: 0) > 0 // a ZV-E10 over Wi-Fi once reported 0 of 0
+            Gauge(tr(R.string.card), s.freeBytes?.takeIf { knownCard }?.let { tr(R.string.free, formatBytes(it)) } ?: "--",
+                used?.takeIf { knownCard }, Accent, Modifier.weight(1f),
+                s.capacityBytes?.takeIf { knownCard }?.let { tr(R.string.of_capacity, formatBytes(it)) })
+        }
+        // More of what the camera told: what is on the card, room left, firmware.
+        val facts = listOfNotNull(
+            s.cardFiles?.let { tr(R.string.home_card_files, it) },
+            s.newFiles?.takeIf { it > 0 }?.let { tr(R.string.home_new_files, it) },
+            s.shotsLeft?.takeIf { it in 1..999_999 }?.let { tr(R.string.home_shots_left, it.toInt()) },
+            s.firmware.takeIf { it.isNotBlank() }?.let { tr(R.string.home_firmware, it) },
+        )
+        if (facts.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            facts.forEach { f ->
+                Text(f, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.clip(RoundedCornerShape(50)).background(Color.White.copy(alpha = 0.06f)).padding(horizontal = 10.dp, vertical = 5.dp))
+            }
         }
     }
 }
@@ -250,30 +279,59 @@ private fun LocationCard(vm: AppViewModel, overview: Overview, onOpen: () -> Uni
             }
             Switch(checked = running, onCheckedChange = { vm.setTracking(it) })
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            val connected = link is LinkState.Connected
-            Icon(if (connected) Icons.Outlined.BluetoothConnected else Icons.Outlined.Bluetooth, null, tint = if (connected) Ok else Muted)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(tr(R.string.link_title), fontWeight = FontWeight.SemiBold)
-                Text(
-                    when {
-                        s.bleAddress.isBlank() -> tr(R.string.home_not_paired)
-                        !s.locationToCamera -> tr(R.string.state_off)
-                        link is LinkState.Connected -> tr(R.string.home_connected_to, s.bleName.ifBlank { tr(R.string.camera_generic) })
-                        link is LinkState.Waiting -> tr(R.string.home_wait_camera_on)
-                        link is LinkState.Problem -> (link as LinkState.Problem).message
-                        else -> tr(R.string.home_starts_with_route)
-                    },
-                    color = Muted, fontSize = 13.sp,
-                )
-            }
+        BluetoothRow(s, link)
+    }
+}
+
+/** What the Bluetooth link is doing, in plain words: connected or not, and what works now. */
+@Composable
+private fun BluetoothRow(s: io.github.kylian1999.shutterbridge.data.AppSettings, link: LinkState) {
+    val (title, detail, connected) = bluetoothStatus(s, link)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(if (connected) Icons.Outlined.BluetoothConnected else Icons.Outlined.Bluetooth, null, tint = if (connected) Ok else Muted)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold, color = if (connected) Ok else MaterialTheme.colorScheme.onSurface)
+            Text(detail, color = Muted, fontSize = 13.sp)
         }
     }
 }
 
+/** The Bluetooth link in words: a title, what works now, and whether it is connected. */
+@Composable
+internal fun bluetoothStatus(s: io.github.kylian1999.shutterbridge.data.AppSettings, link: LinkState): Triple<String, String, Boolean> {
+    val context = LocalContext.current
+    val remote by CameraLink.remote.collectAsStateWithLifecycle()
+    val connected = link is LinkState.Connected || link is LinkState.Connecting
+    val camera = s.bleName.ifBlank { tr(R.string.camera_generic) }
+    val autoStart = s.autoStart && io.github.kylian1999.shutterbridge.geo.CameraPresence.isSetUp(context, s.bleAddress)
+    val (title, detail) = when {
+        s.bleAddress.isBlank() -> tr(R.string.bt_not_paired) to tr(R.string.bt_not_paired_sub)
+        connected -> tr(R.string.bt_connected, camera) to listOfNotNull(
+            if (remote.available) tr(R.string.bt_shutter_ready) else null,
+            when {
+                !s.locationToCamera -> tr(R.string.bt_location_off)
+                link is LinkState.Connected -> tr(R.string.bt_location_on)
+                else -> tr(R.string.bt_location_starting)
+            },
+        ).joinToString(" · ")
+        link is LinkState.Waiting -> tr(R.string.bt_waiting, camera) to tr(R.string.bt_waiting_sub)
+        link is LinkState.Problem -> tr(R.string.bt_problem) to link.message
+        autoStart -> tr(R.string.bt_camera_off, camera) to tr(R.string.bt_auto_sub)
+        s.locationToCamera -> tr(R.string.bt_off) to tr(R.string.home_starts_with_route)
+        else -> tr(R.string.bt_off) to tr(R.string.bt_off_sub)
+    }
+    return Triple(title, detail, connected)
+}
+
 @Composable
 private fun RecentTile(item: RecentMedia) {
+    RecentThumb(item, Modifier.size(96.dp).clip(RoundedCornerShape(16.dp)))
+}
+
+/** A recently imported photo or video, filling [modifier]; tap to open it. */
+@Composable
+internal fun RecentThumb(item: RecentMedia, modifier: Modifier) {
     val context = LocalContext.current
     val thumb by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, item.uri) {
         value = withContext(Dispatchers.IO) {
@@ -281,7 +339,7 @@ private fun RecentTile(item: RecentMedia) {
         }
     }
     Box(
-        Modifier.size(96.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.surfaceContainer)
+        modifier.background(MaterialTheme.colorScheme.surfaceContainer)
             .clickable {
                 runCatching {
                     context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse(item.uri), item.mime)
@@ -302,7 +360,7 @@ private fun greeting(): String = when (Calendar.getInstance().get(Calendar.HOUR_
     else -> tr(R.string.greet_night)
 }
 
-private fun seen(s: LastStatus): String =
+internal fun seen(s: LastStatus): String =
     if (s.time == 0L) tr(R.string.home_connect_to_start)
     else seenText(s.time) + if (s.via.isNotBlank()) tr(R.string.seen_via, viaLabel(s.via)) else ""
 
@@ -321,5 +379,5 @@ fun seenText(time: Long): String {
     }
 }
 
-private fun formatKm(m: Double): String =
+internal fun formatKm(m: Double): String =
     if (m < 1000) "${m.toInt()} m" else String.format(java.util.Locale.getDefault(), "%.1f km", m / 1000)

@@ -64,32 +64,7 @@ fun ImportDialog(vm: AppViewModel) {
     val state by vm.importState.collectAsStateWithLifecycle()
     when (val s = state) {
         ImportState.Idle -> Unit
-        is ImportState.Running -> AlertDialog(
-            onDismissRequest = {},
-            properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
-            title = { Text(tr(R.string.import_running)) },
-            text = {
-                val p = s.progress
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    if (p == null) {
-                        LinearProgressIndicator(Modifier.fillMaxWidth())
-                    } else {
-                        Text(tr(R.string.import_progress_file, p.index + 1, p.total, p.fileName))
-                        LinearProgressIndicator(
-                            progress = { (p.bytesDone.toFloat() / p.bytesTotal).coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        val speed = if (p.bytesPerSecond > 0) tr(R.string.import_speed, formatBytes(p.bytesPerSecond.toLong())) else ""
-                        val left = if (p.bytesPerSecond > 0)
-                            tr(R.string.import_left, formatDuration(((p.bytesTotal - p.bytesDone) / p.bytesPerSecond).toLong())) else ""
-                        Text(tr(R.string.import_bytes, formatBytes(p.bytesDone), formatBytes(p.bytesTotal), speed, left), color = Muted, fontSize = 13.sp)
-                    }
-                    Text(tr(R.string.import_keep_connected), color = Muted, fontSize = 12.sp)
-                }
-            },
-            confirmButton = {},
-            dismissButton = { TextButton(onClick = vm::cancelImport) { Text(tr(R.string.action_stop)) } },
-        )
+        is ImportState.Running -> Unit // shown in the gallery and in a notification
         is ImportState.Done -> AlertDialog(
             onDismissRequest = vm::dismissImportResult,
             title = { Text(tr(if (s.result.cancelled) R.string.import_stopped else R.string.import_done)) },
@@ -116,7 +91,7 @@ fun ImportDialog(vm: AppViewModel) {
 // ---------- Location ----------
 
 @Composable
-fun LocationScreen(vm: AppViewModel) {
+fun LocationScreen(vm: AppViewModel, onBack: () -> Unit) {
     val context = LocalContext.current
     val running by LocationService.running.collectAsStateWithLifecycle()
     val last by LocationService.lastFix.collectAsStateWithLifecycle()
@@ -150,7 +125,7 @@ fun LocationScreen(vm: AppViewModel) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text(tr(R.string.location_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold)
+        PageHeader(tr(R.string.location_title), onBack)
 
         Card(colors = CardDefaults.cardColors(
             containerColor = if (running) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerHigh
@@ -223,13 +198,15 @@ fun LocationScreen(vm: AppViewModel) {
 // ---------- Settings ----------
 
 @Composable
-fun SettingsScreen(vm: AppViewModel) {
+fun SettingsScreen(vm: AppViewModel, onOpenLocation: () -> Unit) {
     var page by rememberSaveable { mutableStateOf(SettingsPage.MAIN) }
     androidx.activity.compose.BackHandler(enabled = page != SettingsPage.MAIN) { page = SettingsPage.MAIN }
     when (page) {
-        SettingsPage.CAMERAS -> return CamerasPage(vm) { page = SettingsPage.MAIN }
+        SettingsPage.CAMERAS -> return CamerasPage(vm, onBack = { page = SettingsPage.MAIN }, onAdd = { page = SettingsPage.ADD_CAMERA })
+        SettingsPage.ADD_CAMERA -> return AddCameraPage(vm) { page = SettingsPage.CAMERAS }
         SettingsPage.REPORT -> return ReportPage { page = SettingsPage.MAIN }
         SettingsPage.CREDITS -> return CreditsPage { page = SettingsPage.MAIN }
+        SettingsPage.THEME -> return ThemePage(vm) { page = SettingsPage.MAIN }
         SettingsPage.MAIN -> Unit
     }
     val s by vm.settings.state.collectAsStateWithLifecycle()
@@ -249,7 +226,19 @@ fun SettingsScreen(vm: AppViewModel) {
             ) { page = SettingsPage.CAMERAS }
         }
 
+        Section(tr(R.string.settings_look)) {
+            NavRow(tr(R.string.theme_title), tr(ThemeId.of(s.theme).title)) { page = SettingsPage.THEME }
+        }
+
+        Section(tr(R.string.tab_location)) {
+            NavRow(tr(R.string.location_title), tr(R.string.settings_location_sub)) { onOpenLocation() }
+        }
+
         Section(tr(R.string.settings_import)) {
+            SwitchRow(tr(R.string.settings_auto_import), tr(R.string.settings_auto_import_sub), s.autoImport) { v ->
+                vm.settings.update { it.copy(autoImport = v) }
+            }
+            HorizontalDivider()
             SwitchRow(tr(R.string.settings_raw), tr(R.string.settings_raw_where, Importer.rawFolder(StatusStore.load(LocalContext.current).model.ifBlank { "…" })), s.importRaw) { v ->
                 vm.settings.update { it.copy(importRaw = v) }
             }
@@ -317,6 +306,8 @@ fun SettingsScreen(vm: AppViewModel) {
 
         Section(tr(R.string.settings_compat)) {
             NavRow(tr(R.string.report_title), tr(R.string.report_open_page)) { page = SettingsPage.REPORT }
+            HorizontalDivider()
+            DiagnosticsArea()
         }
 
         Section(tr(R.string.settings_about)) {
@@ -333,7 +324,7 @@ fun SettingsScreen(vm: AppViewModel) {
     )
 }
 
-private enum class SettingsPage { MAIN, CAMERAS, REPORT, CREDITS }
+private enum class SettingsPage { MAIN, CAMERAS, ADD_CAMERA, REPORT, CREDITS, THEME }
 
 @Composable
 private fun Section(title: String, content: @Composable () -> Unit) {
@@ -343,6 +334,28 @@ private fun Section(title: String, content: @Composable () -> Unit) {
         Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
             Column(Modifier.padding(horizontal = 16.dp)) { content() }
         }
+    }
+}
+
+/** Extended diagnostics: a switch, and sharing or clearing what was recorded. */
+@Composable
+private fun DiagnosticsArea() {
+    val context = LocalContext.current
+    val on by io.github.kylian1999.shutterbridge.data.DiagLog.enabled.collectAsStateWithLifecycle()
+    var size by remember { mutableStateOf(io.github.kylian1999.shutterbridge.data.DiagLog.sizeBytes()) }
+    LaunchedEffect(on) {
+        while (true) {
+            size = io.github.kylian1999.shutterbridge.data.DiagLog.sizeBytes()
+            kotlinx.coroutines.delay(2000)
+        }
+    }
+    SwitchRow(tr(R.string.diag_title), tr(R.string.diag_sub), on) { v ->
+        io.github.kylian1999.shutterbridge.data.DiagLog.setEnabled(context, v)
+    }
+    if (on || size > 0) Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(tr(R.string.diag_size, formatBytes(size)), color = Muted, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        TextButton(onClick = { io.github.kylian1999.shutterbridge.data.DiagLog.clear(); size = 0 }, enabled = size > 0) { Text(tr(R.string.action_clear)) }
+        Button(onClick = { io.github.kylian1999.shutterbridge.data.DiagLog.share(context) }, enabled = size > 0) { Text(tr(R.string.diag_share)) }
     }
 }
 

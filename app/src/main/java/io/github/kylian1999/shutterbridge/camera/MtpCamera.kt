@@ -41,7 +41,11 @@ data class CameraFile(
 
 /** Something files can be copied from: the camera over USB now, Wi-Fi later. */
 interface FileSource {
-    fun download(file: CameraFile, target: ParcelFileDescriptor, cancelled: AtomicBoolean, onProgress: (Long) -> Unit)
+    /** Copies [file] to [target], starting at byte [startAt] (to carry on after reconnecting). */
+    fun download(file: CameraFile, target: ParcelFileDescriptor, cancelled: AtomicBoolean, onProgress: (Long) -> Unit, startAt: Long = 0)
+
+    /** The same file in this session: after reconnecting the camera may number files differently. */
+    fun relocate(file: CameraFile): CameraFile? = file
 }
 
 /**
@@ -62,6 +66,8 @@ class MtpCamera private constructor(
 
     private var partialReadWorks: Boolean? = null
 
+    override val firmware: String? get() = mtp.deviceInfo?.version?.takeIf { it.isNotBlank() }
+
     /** Lists all photos and videos on every card. */
     override fun listFiles(onProgress: (Int) -> Unit): List<CameraFile> {
         val infos = HashMap<Int, MtpObjectInfo>()
@@ -71,20 +77,20 @@ class MtpCamera private constructor(
 
         for (storageId in mtp.storageIds ?: IntArray(0)) {
             // 0xFFFFFFFF = objects in the storage root; some devices only answer to 0.
-            var roots = mtp.getObjectHandles(storageId, 0, ROOT) ?: IntArray(0)
-            if (roots.isEmpty()) roots = mtp.getObjectHandles(storageId, 0, 0) ?: IntArray(0)
+            var roots = CameraIo.locked { mtp.getObjectHandles(storageId, 0, ROOT) } ?: IntArray(0)
+            if (roots.isEmpty()) roots = CameraIo.locked { mtp.getObjectHandles(storageId, 0, 0) } ?: IntArray(0)
 
             val queue = ArrayDeque<Pair<Int, Int>>() // handle to depth
             roots.forEach { queue.add(it to 0) }
             while (queue.isNotEmpty()) {
                 val (handle, depth) = queue.removeFirst()
                 if (!visited.add(handle)) continue
-                val info = mtp.getObjectInfo(handle) ?: run { unreadable++; null } ?: continue
+                val info = CameraIo.locked { mtp.getObjectInfo(handle) } ?: run { unreadable++; null } ?: continue
                 infos[handle] = info
                 onProgress(++seen)
                 if (info.format == MtpConstants.FORMAT_ASSOCIATION) {
                     if (depth < MAX_DEPTH && info.name.uppercase() !in SKIPPED_FOLDERS) {
-                        mtp.getObjectHandles(storageId, 0, handle)?.forEach { queue.add(it to depth + 1) }
+                        CameraIo.locked { mtp.getObjectHandles(storageId, 0, handle) }?.forEach { queue.add(it to depth + 1) }
                     }
                 }
             }
@@ -133,14 +139,14 @@ class MtpCamera private constructor(
     }
 
     /** JPEG thumbnail bytes, or null if the camera has none. */
-    override fun thumbnail(file: CameraFile): ByteArray? = try {
+    override fun thumbnail(file: CameraFile): ByteArray? = try { CameraIo.locked {
         if (file.thumbHandle != null) {
             val info = mtp.getObjectInfo(file.thumbHandle)
             info?.let { mtp.getObject(file.thumbHandle, it.compressedSize) }
         } else {
             mtp.getThumbnail(file.handle)
         }
-    } catch (e: Exception) {
+    } } catch (e: Exception) {
         null
     }
 
@@ -153,7 +159,9 @@ class MtpCamera private constructor(
         target: ParcelFileDescriptor,
         cancelled: AtomicBoolean,
         onProgress: (Long) -> Unit,
+        startAt: Long,
     ) {
+        // USB does not reconnect mid-import, so a download always starts at the beginning.
         if (file.size in 1 until MAX_PARTIAL_OFFSET && partialReadWorks != false) {
             val out = FileOutputStream(target.fileDescriptor)
             val buffer = ByteArray(CHUNK)
@@ -162,7 +170,7 @@ class MtpCamera private constructor(
                 while (offset < file.size) {
                     if (cancelled.get()) throw CancellationException()
                     val want = min(CHUNK.toLong(), file.size - offset)
-                    val read = mtp.getPartialObject(file.handle, offset, want, buffer)
+                    val read = CameraIo.locked { mtp.getPartialObject(file.handle, offset, want, buffer) }
                     if (read <= 0) throw IOException(tr(R.string.err_read_failed, file.name))
                     out.write(buffer, 0, read.toInt())
                     offset += read
@@ -187,7 +195,7 @@ class MtpCamera private constructor(
             }
         }
         val ok = try {
-            mtp.importFile(file.handle, target)
+            CameraIo.locked { mtp.importFile(file.handle, target) }
         } finally {
             done.set(true)
             watcher.join(500)
@@ -196,7 +204,9 @@ class MtpCamera private constructor(
         onProgress(file.size)
     }
 
-    override fun status(): CameraStatus {
+    override fun status(): CameraStatus = CameraIo.locked { statusNow() }
+
+    private fun statusNow(): CameraStatus {
         var free = 0L
         var capacity = 0L
         for (id in mtp.storageIds ?: IntArray(0)) {

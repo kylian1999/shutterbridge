@@ -66,6 +66,28 @@ class MapData(val fixes: List<Fix>, val media: List<PlacedMedia>) {
         ?: media.first { dayKey(it.time) == day }.time)
 }
 
+/** Route recording on or off, asking for location access when needed. */
+@Composable
+private fun RouteSwitch(vm: AppViewModel) {
+    val context = LocalContext.current
+    val running by io.github.kylian1999.shutterbridge.geo.LocationService.running.collectAsStateWithLifecycle()
+    val ask = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        if (r[android.Manifest.permission.ACCESS_FINE_LOCATION] == true || r[android.Manifest.permission.ACCESS_COARSE_LOCATION] == true) vm.setTracking(true)
+    }
+    androidx.compose.foundation.layout.Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(tr(if (running) R.string.map_route_on else R.string.map_route_off), color = if (running) Accent else Muted, fontSize = 13.sp)
+        androidx.compose.foundation.layout.Spacer(Modifier.padding(start = 8.dp))
+        androidx.compose.material3.Switch(checked = running, onCheckedChange = { on ->
+            if (!on) vm.setTracking(false)
+            else if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.ACCESS_FINE_LOCATION) ==
+                android.content.pm.PackageManager.PERMISSION_GRANTED) vm.setTracking(true)
+            else ask.launch(arrayOf(android.Manifest.permission.ACCESS_FINE_LOCATION, android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                android.Manifest.permission.POST_NOTIFICATIONS))
+        })
+    }
+}
+
 @Composable
 fun MapScreen(vm: AppViewModel) {
     val context = LocalContext.current
@@ -74,8 +96,14 @@ fun MapScreen(vm: AppViewModel) {
     LaunchedEffect(Unit) { vm.loadMap() }
 
     Column(Modifier.fillMaxSize()) {
-        Text(tr(R.string.map_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold,
-            modifier = Modifier.padding(start = 20.dp, top = 20.dp, end = 20.dp, bottom = 8.dp))
+        androidx.compose.foundation.layout.Row(
+            Modifier.fillMaxWidth().padding(start = 20.dp, top = 20.dp, end = 16.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(tr(R.string.map_title), style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f))
+            RouteSwitch(vm)
+        }
         val d = data
         if (d == null || d.days.isEmpty()) {
             Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {

@@ -8,6 +8,7 @@ class App : Application() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        io.github.kylian1999.shutterbridge.data.DiagLog.init(this)
     }
 
     companion object {
