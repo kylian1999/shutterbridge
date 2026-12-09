@@ -9,6 +9,10 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -35,6 +39,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.CloudDone
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Image
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Usb
 import androidx.compose.material.icons.outlined.Wifi
@@ -46,6 +51,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -65,6 +71,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -162,6 +169,17 @@ private fun WifiCard(vm: AppViewModel) {
     var editing by remember { mutableStateOf((s.wifiSsid.isBlank() || s.wifiPassword.isBlank()) && !viaBluetooth) }
     var ssid by remember { mutableStateOf(s.wifiSsid) }
     var password by remember { mutableStateOf(s.wifiPassword) }
+    var scanning by remember { mutableStateOf(false) }
+    if (scanning) io.github.kylian1999.shutterbridge.qr.QrScanDialog(
+        onResult = { d ->
+            scanning = false
+            ssid = d.ssid; password = d.password
+            vm.settings.update { it.copy(wifiSsid = d.ssid, wifiPassword = d.password) }
+            editing = false
+            vm.connectWifi()
+        },
+        onDismiss = { scanning = false },
+    )
 
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
         Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -183,6 +201,12 @@ private fun WifiCard(vm: AppViewModel) {
             }
             Step(1, tr(R.string.wifi_step1))
             Step(2, tr(R.string.wifi_step2))
+            // The camera shows a QR code with the same details: scanning saves the typing.
+            OutlinedButton(onClick = { scanning = true }, modifier = Modifier.fillMaxWidth()) {
+                Icon(Icons.Outlined.QrCodeScanner, null)
+                Spacer(Modifier.width(8.dp))
+                Text(tr(R.string.qr_scan))
+            }
             if (editing) {
                 Step(3, tr(R.string.wifi_step3_enter))
                 OutlinedTextField(
@@ -238,6 +262,7 @@ internal fun Step(n: Int, text: String) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun Gallery(vm: AppViewModel, ready: CameraState.Ready) {
     val filter by vm.filter.collectAsStateWithLifecycle()
@@ -245,12 +270,14 @@ private fun Gallery(vm: AppViewModel, ready: CameraState.Ready) {
     val importedKeys by vm.imported.keys.collectAsStateWithLifecycle()
     val settings by vm.settings.state.collectAsStateWithLifecycle()
     val visible = remember(ready.files, filter, importedKeys, settings) {
-        vm.visibleFiles(ready.files, filter, importedKeys)
+        vm.visibleFiles(ready.files, filter, importedKeys).distinctBy { it.key }
     }
+    val importing by vm.importState.collectAsStateWithLifecycle()
     val groups = remember(visible) { visible.groupBy { dayKey(it.captureTime) } }
     val newFiles = remember(ready.files, importedKeys, settings) { vm.newFiles() }
 
-    Column(Modifier.fillMaxSize()) {
+    val selected = ready.files.filter { it.key in selection }
+    val header = @Composable {
         Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f)) {
                 Text(ready.model, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
@@ -263,73 +290,97 @@ private fun Gallery(vm: AppViewModel, ready: CameraState.Ready) {
                     )
                 }
                 statusLine(ready.status)?.let { Text(it, color = Muted, fontSize = 13.sp) }
+                if (ready.refreshing != null) Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                    CircularProgressIndicator(Modifier.size(12.dp), strokeWidth = 2.dp)
+                    Spacer(Modifier.width(6.dp))
+                    Text(tr(R.string.card_refreshing, ready.refreshing), color = Accent, fontSize = 13.sp)
+                }
             }
-            IconButton(onClick = vm::reload) { Icon(Icons.Outlined.Refresh, tr(R.string.refresh)) }
+            IconButton(onClick = vm::reload, enabled = ready.refreshing == null && importing !is ImportState.Running) {
+                Icon(Icons.Outlined.Refresh, tr(R.string.refresh))
+            }
             if (ready.viaWifi) IconButton(onClick = vm::disconnectWifi) { Icon(Icons.Outlined.WifiOff, tr(R.string.wifi_disconnect)) }
         }
-
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            items(Filter.entries.size) { i ->
-                val f = Filter.entries[i]
-                FilterChip(selected = f == filter, onClick = { vm.setFilter(f) }, label = {
-                    Text(if (f == Filter.NEW) "${f.label} (${newFiles.size})" else f.label)
-                })
+    }
+    val chip = @Composable { f: Filter ->
+        FilterChip(selected = f == filter, onClick = { vm.setFilter(f) }, label = {
+            Text(if (f == Filter.NEW) "${f.label} (${newFiles.size})" else f.label)
+        })
+    }
+    val selectButton = @Composable {
+        TextButton(onClick = {
+            if (selection.isNotEmpty()) vm.clearSelection() else vm.selectAll(visible)
+        }) { Text(tr(if (selection.isNotEmpty()) R.string.selection_clear else R.string.select_all)) }
+    }
+    val grid = @Composable { top: Dp ->
+        if (visible.isEmpty()) {
+            Centered {
+                Icon(Icons.Outlined.CloudDone, null, tint = Muted, modifier = Modifier.size(48.dp))
+                Spacer(Modifier.height(8.dp))
+                Text(tr(if (filter == Filter.NEW) R.string.all_imported else R.string.nothing_to_show), color = Muted)
             }
-            item {
-                TextButton(onClick = {
-                    if (selection.isNotEmpty()) vm.clearSelection() else vm.selectAll(visible)
-                }) { Text(tr(if (selection.isNotEmpty()) R.string.selection_clear else R.string.select_all)) }
-            }
-        }
-
-        Box(Modifier.weight(1f)) {
-            if (visible.isEmpty()) {
-                Centered {
-                    Icon(Icons.Outlined.CloudDone, null, tint = Muted, modifier = Modifier.size(48.dp))
-                    Spacer(Modifier.height(8.dp))
-                    Text(tr(if (filter == Filter.NEW) R.string.all_imported else R.string.nothing_to_show), color = Muted)
-                }
-            } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Adaptive(108.dp),
-                    contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    groups.forEach { (day, files) ->
-                        item(key = "h$day", span = { GridItemSpan(maxLineSpan) }) {
-                            Text(
-                                dayLabel(files.first().captureTime) + "  ·  ${files.size}",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(top = 14.dp, bottom = 6.dp, start = 4.dp),
-                            )
-                        }
-                        items(files, key = { it.handle }) { file ->
-                            Tile(vm, file, file.handle in selection, file.key in importedKeys)
-                        }
+        } else {
+            LazyVerticalGrid(
+                columns = GridCells.Adaptive(108.dp),
+                contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 12.dp, top = top),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                groups.forEach { (day, files) ->
+                    item(key = "h$day", span = { GridItemSpan(maxLineSpan) }) {
+                        Text(
+                            dayLabel(files.first().captureTime) + "  ·  ${files.size}",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 14.dp, bottom = 6.dp, start = 4.dp),
+                        )
+                    }
+                    items(files, key = { it.key }) { file ->
+                        Tile(vm, file, file.key in selection, file.key in importedKeys)
                     }
                 }
             }
         }
+    }
 
-        // Below the grid rather than on top of it: on the Fold's cover screen in landscape
-        // the grid is only one row high and the bar would hide it.
-        ActionBar(
-            vm = vm,
-            selected = ready.files.filter { it.handle in selection },
-            newFiles = newFiles,
-            modifier = Modifier,
-        )
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Landscape on a phone: header, filters and the import bar go in a side column, so
+        // the photos get the full height instead of one row.
+        if (maxWidth > maxHeight && maxHeight < 520.dp) {
+            Row(Modifier.fillMaxSize()) {
+                Column(Modifier.width(300.dp).fillMaxHeight().verticalScroll(rememberScrollState())) {
+                    header()
+                    FlowRow(
+                        Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Filter.entries.forEach { chip(it) }
+                        selectButton()
+                    }
+                    BottomBar(vm, importing, ready, selected, newFiles)
+                }
+                Box(Modifier.weight(1f).fillMaxHeight()) { grid(8.dp) }
+            }
+        } else {
+            Column(Modifier.fillMaxSize()) {
+                header()
+                LazyRow(
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    items(Filter.entries.size) { i -> chip(Filter.entries[i]) }
+                    item { selectButton() }
+                }
+                Box(Modifier.weight(1f)) { grid(0.dp) }
+                BottomBar(vm, importing, ready, selected, newFiles)
+            }
+        }
     }
 }
 
 @Composable
 private fun Tile(vm: AppViewModel, file: CameraFile, selected: Boolean, imported: Boolean) {
-    val thumb by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, file.handle) {
+    val thumb by produceState<androidx.compose.ui.graphics.ImageBitmap?>(null, file.key, file.handle) {
         value = vm.thumbnail(file)
     }
     val shape = RoundedCornerShape(6.dp)
@@ -378,6 +429,63 @@ private fun Tile(vm: AppViewModel, file: CameraFile, selected: Boolean, imported
     }
 }
 
+/** Import progress while importing, a note while the card is read, otherwise the import button. */
+@Composable
+private fun BottomBar(vm: AppViewModel, importing: ImportState, ready: CameraState.Ready, selected: List<CameraFile>, newFiles: List<CameraFile>) {
+    when {
+        importing is ImportState.Running -> ImportProgressBar(vm, importing)
+        ready.refreshing != null -> Surface(
+            modifier = Modifier.padding(12.dp).fillMaxWidth(),
+            shape = RoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        ) {
+            Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(12.dp))
+                Text(tr(R.string.card_refreshing_wait), color = Muted, fontSize = 13.sp)
+            }
+        }
+        else -> ActionBar(vm = vm, selected = selected, newFiles = newFiles, modifier = Modifier)
+    }
+}
+
+@Composable
+private fun ImportProgressBar(vm: AppViewModel, s: ImportState.Running) {
+    val p = s.progress
+    val done = p?.index ?: 0
+    Surface(
+        modifier = Modifier.padding(12.dp).fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        shadowElevation = 8.dp,
+    ) {
+        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(tr(if (s.stopping) R.string.import_stopping else R.string.import_progress_count, done, s.total), fontWeight = FontWeight.SemiBold)
+                    Text(trp(R.plurals.import_to_go, s.total - done), color = Muted, fontSize = 13.sp)
+                }
+                if (s.stopping) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                else TextButton(onClick = vm::cancelImport) { Text(tr(R.string.action_stop)) }
+            }
+            if (p == null) {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
+            } else {
+                LinearProgressIndicator(
+                    progress = { (p.bytesDone.toFloat() / p.bytesTotal).coerceIn(0f, 1f) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                val speed = if (p.bytesPerSecond > 0) tr(R.string.import_speed, formatBytes(p.bytesPerSecond.toLong())) else ""
+                val left = if (p.bytesPerSecond > 0)
+                    tr(R.string.import_left, formatDuration(((p.bytesTotal - p.bytesDone) / p.bytesPerSecond).toLong())) else ""
+                Text(p.fileName, color = Muted, fontSize = 12.sp, maxLines = 1)
+                Text(tr(R.string.import_bytes, formatBytes(p.bytesDone), formatBytes(p.bytesTotal), speed, left), color = Muted, fontSize = 12.sp)
+            }
+            Text(tr(R.string.import_background), color = Muted, fontSize = 12.sp)
+        }
+    }
+}
+
 @Composable
 private fun ActionBar(vm: AppViewModel, selected: List<CameraFile>, newFiles: List<CameraFile>, modifier: Modifier) {
     val (title, sub, action, onClick) = when {
@@ -391,6 +499,16 @@ private fun ActionBar(vm: AppViewModel, selected: List<CameraFile>, newFiles: Li
         )
         else -> return
     }
+    // The progress shows in a notification: ask for that once, and import either way.
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val notify = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) {}
+    val start = {
+        if (android.os.Build.VERSION.SDK_INT >= 33 && androidx.core.content.ContextCompat.checkSelfPermission(
+                context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED)
+            notify.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        onClick()
+    }
     Surface(
         modifier = modifier.padding(12.dp).fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -402,7 +520,7 @@ private fun ActionBar(vm: AppViewModel, selected: List<CameraFile>, newFiles: Li
                 Text(title, fontWeight = FontWeight.SemiBold)
                 Text(sub, color = Muted, fontSize = 13.sp)
             }
-            Button(onClick = onClick) { Text(action) }
+            Button(onClick = start) { Text(action) }
         }
     }
 }

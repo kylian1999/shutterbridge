@@ -140,6 +140,7 @@ class WifiCamera private constructor(private val ptp: PtpIp) : CameraSource {
     }.getOrDefault(CameraStatus())
 
     override fun close() = ptp.close()
+    override fun abort() = ptp.abort()
 
     private fun handles(parent: Int): IntArray {
         val r = ptp.operation(GET_OBJECT_HANDLES, storage, 0, parent)

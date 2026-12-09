@@ -1,0 +1,138 @@
+package io.github.kylian1999.shutterbridge.transfer
+
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.IBinder
+import android.os.SystemClock
+import io.github.kylian1999.shutterbridge.MainActivity
+import io.github.kylian1999.shutterbridge.R
+import io.github.kylian1999.shutterbridge.ui.CameraSession
+import io.github.kylian1999.shutterbridge.ui.ImportState
+import io.github.kylian1999.shutterbridge.ui.formatBytes
+import io.github.kylian1999.shutterbridge.ui.formatDuration
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+
+/**
+ * Keeps the app alive while it imports, so you can leave the app meanwhile, and shows the
+ * progress in a notification with a Stop button. Ends by itself when the import is done.
+ */
+class ImportService : Service() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var lastUpdate = 0L
+    private var started = false
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP) {
+            CameraSession.cancelImport()
+            return START_NOT_STICKY
+        }
+        createChannels()
+        val running = CameraSession.importState.value as? ImportState.Running
+        if (running == null) { stopSelf(); return START_NOT_STICKY }
+        startForeground(NOTIFICATION_ID, progressNotification(running), ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)
+        if (!started) {
+            started = true
+            scope.launch {
+                CameraSession.importState.collect { s ->
+                    when (s) {
+                        is ImportState.Running -> {
+                            val now = SystemClock.elapsedRealtime()
+                            if (now - lastUpdate >= 1000 || s.stopping) {
+                                lastUpdate = now
+                                manager().notify(NOTIFICATION_ID, progressNotification(s))
+                            }
+                        }
+                        is ImportState.Done -> { finish(s); return@collect }
+                        ImportState.Idle -> stopSelf()
+                    }
+                }
+            }
+        }
+        return START_NOT_STICKY
+    }
+
+    private fun finish(done: ImportState.Done) {
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        val r = done.result
+        val title = getString(if (r.cancelled) R.string.import_stopped else R.string.import_done)
+        val text = buildString {
+            append(resources.getQuantityString(R.plurals.import_count, r.imported, r.imported))
+            if (r.failed.isNotEmpty()) append(" · ").append(getString(R.string.import_failed_short, r.failed.size))
+        }
+        manager().notify(DONE_ID, Notification.Builder(this, CHANNEL_DONE)
+            .setSmallIcon(android.R.drawable.stat_sys_download_done)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setContentIntent(openApp())
+            .setAutoCancel(true)
+            .build())
+        stopSelf()
+    }
+
+    private fun progressNotification(s: ImportState.Running): Notification {
+        val p = s.progress
+        val done = p?.index ?: 0
+        val title = if (s.stopping) getString(R.string.import_stopping, done, s.total) else getString(R.string.import_notif_title, done, s.total)
+        val text = if (p == null) getString(R.string.import_starting) else buildString {
+            append(resources.getQuantityString(R.plurals.import_to_go, s.total - done, s.total - done))
+            if (p.bytesPerSecond > 0) {
+                append(" · ").append(formatBytes(p.bytesPerSecond.toLong())).append("/s")
+                append(" · ").append(getString(R.string.import_left, formatDuration(((p.bytesTotal - p.bytesDone) / p.bytesPerSecond).toLong())).trim().removePrefix("·").trim())
+            }
+        }
+        val permille = if (p == null || p.bytesTotal <= 0) 0 else (p.bytesDone * 1000 / p.bytesTotal).toInt().coerceIn(0, 1000)
+        return Notification.Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.stat_sys_download)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setSubText(p?.fileName)
+            .setProgress(1000, permille, p == null)
+            .setContentIntent(openApp())
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .addAction(Notification.Action.Builder(null, getString(R.string.action_stop),
+                PendingIntent.getService(this, 1, Intent(this, ImportService::class.java).setAction(ACTION_STOP),
+                    PendingIntent.FLAG_IMMUTABLE)).build())
+            .build()
+    }
+
+    private fun openApp() = PendingIntent.getActivity(
+        this, 0, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_IMMUTABLE)
+
+    private fun manager() = getSystemService(NotificationManager::class.java)
+
+    private fun createChannels() {
+        manager().createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.import_channel), NotificationManager.IMPORTANCE_LOW))
+        manager().createNotificationChannel(NotificationChannel(CHANNEL_DONE, getString(R.string.import_done_channel), NotificationManager.IMPORTANCE_DEFAULT))
+    }
+
+    override fun onDestroy() {
+        scope.cancel()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val CHANNEL = "import"
+        private const val CHANNEL_DONE = "import-done"
+        private const val NOTIFICATION_ID = 2
+        private const val DONE_ID = 3
+        private const val ACTION_STOP = "stop"
+
+        fun start(context: Context) {
+            runCatching { context.startForegroundService(Intent(context, ImportService::class.java)) }
+                .onFailure { android.util.Log.w("ShutterBuddy", "Import service not started: ${it.message}") }
+        }
+    }
+}

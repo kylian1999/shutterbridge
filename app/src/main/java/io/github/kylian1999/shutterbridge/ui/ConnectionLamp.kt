@@ -44,10 +44,12 @@ fun connectionOf(camera: CameraState, remote: RemoteState, link: LinkState): Con
     val how = buildList {
         if (camera is CameraState.Ready) add(tr(if (camera.viaWifi) R.string.lamp_via_wifi else R.string.lamp_via_usb))
         if (remote is RemoteState.Live) add(tr(R.string.lamp_via_live))
-        if (link is LinkState.Connected) add(tr(R.string.lamp_via_bluetooth))
+        // Connecting = linked over Bluetooth, waiting for the camera to take the location.
+        if (link is LinkState.Connected || link is LinkState.Connecting) add(tr(R.string.lamp_via_bluetooth))
     }
+    // Only what the user started counts as connecting; the Bluetooth link waits in the background.
     val connecting = camera is CameraState.Reading || camera is CameraState.WaitingForPermission ||
-        remote is RemoteState.Connecting || link is LinkState.Connecting
+        remote is RemoteState.Connecting
     return Connection(
         when {
             how.isNotEmpty() -> Lamp.CONNECTED

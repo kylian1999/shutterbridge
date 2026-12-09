@@ -15,6 +15,9 @@ interface CameraSource : FileSource, Closeable {
 
     /** Battery and card space; fields the camera does not tell are null. */
     fun status(): CameraStatus
+
+    /** Ends the connection at once, from any thread, even in the middle of a transfer. */
+    fun abort() = close()
 }
 
 data class CameraStatus(

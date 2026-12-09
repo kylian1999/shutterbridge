@@ -1,0 +1,16 @@
+ShutterBuddy is een open-source app voor Sony-camera's. Geen Sony-account of Sony-app nodig.
+
+<b>Functies</b>
+<ul>
+<li><b>Importeren via USB of wifi.</b> Blader per dag door de kaart, zie wat nieuw is en importeer JPG-, RAW- (ARW) en MP4-bestanden. Desgewenst automatisch zodra de camera verbonden is.</li>
+<li><b>Geotaggen.</b> Leg je route vast terwijl je fotografeert; bij het importeren komt de locatie in JPG- en MP4-bestanden, met een XMP-bestand naast RAW-bestanden.</li>
+<li><b>Locatie naar de camera via Bluetooth</b>, zodat de camera elke opname zelf van een locatie voorziet.</li>
+<li><b>Bluetooth-ontspanknop</b>: foto's en video zonder wifi, ook vanuit de widget.</li>
+<li><b>Afstandsbediening met livebeeld</b> via wifi: diafragma, sluitertijd, ISO, belichtingscorrectie, witbalans en scherpstelling.</li>
+<li><b>Start als de camera aangaat</b> (Android 13+) en stopt als hij uitgaat. Verder draait er niets op de achtergrond.</li>
+<li><b>Meerdere camera's</b>, een kaart van je route en opnames (OpenStreetMap) en een widget.</li>
+</ul>
+
+Getest met de Sony ZV-E10. Andere Sony-camera's met dezelfde protocollen zouden moeten werken; met een camerarapport uit de app help je ondersteuning toe te voegen.
+
+Niet verbonden aan of goedgekeurd door Sony.

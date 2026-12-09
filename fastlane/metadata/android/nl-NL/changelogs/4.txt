@@ -1,0 +1,7 @@
+- Nieuwe naam: ShutterBuddy
+- Jouw camera's: sla meerdere camera's op en wissel ertussen
+- Automatisch importeren als een camera verbindt (optioneel)
+- Galerij gebruikt in landschap de volle hoogte
+- Verbindingslampje op het beginscherm; foto's over in de widget
+- Wifi-gegevens via Bluetooth bij nieuwere camera's
+- Rustiger starten en stoppen als de camera aan- en uitgaat

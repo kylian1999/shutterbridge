@@ -27,9 +27,22 @@ object CameraPresence {
     private fun manager(context: Context): CompanionDeviceManager? =
         context.getSystemService(CompanionDeviceManager::class.java)
 
+    /**
+     * The camera's Bluetooth address in an association. Newer Android versions can leave the
+     * plain address empty and keep it only in the scan result the association was made from.
+     */
     @RequiresApi(33)
-    private fun association(context: Context, address: String): AssociationInfo? =
-        manager(context)?.myAssociations?.firstOrNull { it.deviceMacAddress?.toString().equals(address, ignoreCase = true) }
+    internal fun addressOf(info: AssociationInfo): String? =
+        info.deviceMacAddress?.toString()
+            ?: if (Build.VERSION.SDK_INT >= 34) runCatching { info.associatedDevice?.bleDevice?.device?.address }.getOrNull() else null
+
+    @RequiresApi(33)
+    private fun association(context: Context, address: String): AssociationInfo? {
+        val all = manager(context)?.myAssociations ?: return null
+        return all.firstOrNull { addressOf(it).equals(address, ignoreCase = true) }
+            // Without any address: the camera's name is the best clue left.
+            ?: all.firstOrNull { addressOf(it) == null && CameraStore.byAddress(context, address)?.bleName?.let { n -> n == it.displayName?.toString() } == true }
+    }
 
     /** True when Android already watches this camera for the app. */
     fun isSetUp(context: Context, address: String): Boolean =
@@ -63,6 +76,11 @@ object CameraPresence {
 
     /** Watches every saved camera that is set up, so any of them can start the app. */
     fun observeAll(context: Context) {
+        if (supported) runCatching {
+            val all = manager(context)?.myAssociations.orEmpty()
+            val saved = CameraStore.current(context).cameras.map { it.bleAddress.takeLast(5) to it.bleName }
+            Log.i(TAG, "Associations: " + all.joinToString { "#${it.id} ${it.displayName} address …${addressOf(it)?.takeLast(5)}" } + "; saved cameras: $saved")
+        }
         CameraStore.current(context).cameras.map { it.bleAddress }.filter { it.isNotBlank() }.forEach { observe(context, it) }
     }
 
@@ -70,8 +88,16 @@ object CameraPresence {
     fun observe(context: Context, address: String) {
         if (!supported || !isSetUp(context, address)) return
         runCatching {
-            @Suppress("DEPRECATION")
-            manager(context)?.startObservingDevicePresence(address.uppercase())
+            val m = manager(context) ?: return
+            if (Build.VERSION.SDK_INT >= 36) {
+                // By association, which works also when Android did not keep the address.
+                val id = association(context, address)?.id ?: return
+                m.startObservingDevicePresence(
+                    android.companion.ObservingDevicePresenceRequest.Builder().setAssociationId(id).build())
+            } else {
+                @Suppress("DEPRECATION")
+                m.startObservingDevicePresence(address.uppercase())
+            }
         }.onFailure { Log.w(TAG, "Observe failed", it) }
     }
 
@@ -80,8 +106,13 @@ object CameraPresence {
         if (!supported || address.isBlank()) return
         val info = association(context, address) ?: return
         runCatching {
-            @Suppress("DEPRECATION")
-            manager(context)?.stopObservingDevicePresence(address.uppercase())
+            if (Build.VERSION.SDK_INT >= 36) {
+                manager(context)?.stopObservingDevicePresence(
+                    android.companion.ObservingDevicePresenceRequest.Builder().setAssociationId(info.id).build())
+            } else {
+                @Suppress("DEPRECATION")
+                manager(context)?.stopObservingDevicePresence(address.uppercase())
+            }
             manager(context)?.disassociate(info.id)
         }
     }
@@ -140,8 +171,8 @@ object CameraPresence {
 @RequiresApi(33)
 class CameraPresenceService : CompanionDeviceService() {
     override fun onDeviceAppeared(associationInfo: AssociationInfo) =
-        CameraPresence.onPresence(this, associationInfo.deviceMacAddress?.toString(), true)
+        CameraPresence.onPresence(this, CameraPresence.addressOf(associationInfo), true)
 
     override fun onDeviceDisappeared(associationInfo: AssociationInfo) =
-        CameraPresence.onPresence(this, associationInfo.deviceMacAddress?.toString(), false)
+        CameraPresence.onPresence(this, CameraPresence.addressOf(associationInfo), false)
 }

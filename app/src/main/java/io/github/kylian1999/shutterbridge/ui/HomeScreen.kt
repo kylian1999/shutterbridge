@@ -250,24 +250,40 @@ private fun LocationCard(vm: AppViewModel, overview: Overview, onOpen: () -> Uni
             }
             Switch(checked = running, onCheckedChange = { vm.setTracking(it) })
         }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            val connected = link is LinkState.Connected
-            Icon(if (connected) Icons.Outlined.BluetoothConnected else Icons.Outlined.Bluetooth, null, tint = if (connected) Ok else Muted)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(tr(R.string.link_title), fontWeight = FontWeight.SemiBold)
-                Text(
-                    when {
-                        s.bleAddress.isBlank() -> tr(R.string.home_not_paired)
-                        !s.locationToCamera -> tr(R.string.state_off)
-                        link is LinkState.Connected -> tr(R.string.home_connected_to, s.bleName.ifBlank { tr(R.string.camera_generic) })
-                        link is LinkState.Waiting -> tr(R.string.home_wait_camera_on)
-                        link is LinkState.Problem -> (link as LinkState.Problem).message
-                        else -> tr(R.string.home_starts_with_route)
-                    },
-                    color = Muted, fontSize = 13.sp,
-                )
-            }
+        BluetoothRow(s, link)
+    }
+}
+
+/** What the Bluetooth link is doing, in plain words: connected or not, and what works now. */
+@Composable
+private fun BluetoothRow(s: io.github.kylian1999.shutterbridge.data.AppSettings, link: LinkState) {
+    val context = LocalContext.current
+    val remote by CameraLink.remote.collectAsStateWithLifecycle()
+    val connected = link is LinkState.Connected || link is LinkState.Connecting
+    val camera = s.bleName.ifBlank { tr(R.string.camera_generic) }
+    val autoStart = s.autoStart && io.github.kylian1999.shutterbridge.geo.CameraPresence.isSetUp(context, s.bleAddress)
+    val (title, detail) = when {
+        s.bleAddress.isBlank() -> tr(R.string.bt_not_paired) to tr(R.string.bt_not_paired_sub)
+        connected -> tr(R.string.bt_connected, camera) to listOfNotNull(
+            if (remote.available) tr(R.string.bt_shutter_ready) else null,
+            when {
+                !s.locationToCamera -> tr(R.string.bt_location_off)
+                link is LinkState.Connected -> tr(R.string.bt_location_on)
+                else -> tr(R.string.bt_location_starting)
+            },
+        ).joinToString(" · ")
+        link is LinkState.Waiting -> tr(R.string.bt_waiting, camera) to tr(R.string.bt_waiting_sub)
+        link is LinkState.Problem -> tr(R.string.bt_problem) to link.message
+        autoStart -> tr(R.string.bt_camera_off, camera) to tr(R.string.bt_auto_sub)
+        s.locationToCamera -> tr(R.string.bt_off) to tr(R.string.home_starts_with_route)
+        else -> tr(R.string.bt_off) to tr(R.string.bt_off_sub)
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(if (connected) Icons.Outlined.BluetoothConnected else Icons.Outlined.Bluetooth, null, tint = if (connected) Ok else Muted)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(title, fontWeight = FontWeight.SemiBold, color = if (connected) Ok else MaterialTheme.colorScheme.onSurface)
+            Text(detail, color = Muted, fontSize = 13.sp)
         }
     }
 }

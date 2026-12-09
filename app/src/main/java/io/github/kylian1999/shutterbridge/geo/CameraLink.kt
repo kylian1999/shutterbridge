@@ -183,6 +183,7 @@ class CameraLink(private val context: Context, address: String, private val send
     /** Updates the shared state; the widget redraws when the kind of state changes. */
     private fun set(next: LinkState) {
         val changed = next::class != state.value::class
+        if (changed) io.github.kylian1999.shutterbridge.data.DiagLog.trace("link") { "${state.value::class.simpleName} -> ${next::class.simpleName}${(next as? LinkState.Problem)?.message?.let { ": $it" } ?: ""}" }
         state.value = next
         if (changed) io.github.kylian1999.shutterbridge.widget.Widgets.update(context)
     }

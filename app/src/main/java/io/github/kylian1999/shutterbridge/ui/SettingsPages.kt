@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Bluetooth
 import androidx.compose.material.icons.outlined.Circle
@@ -52,6 +53,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -102,7 +104,7 @@ internal fun NavRow(title: String, subtitle: String, onClick: () -> Unit) {
 // ---------- Your cameras ----------
 
 @Composable
-fun CamerasPage(vm: AppViewModel, onBack: () -> Unit) {
+fun CamerasPage(vm: AppViewModel, onBack: () -> Unit, onAdd: () -> Unit) {
     val list by vm.cameras.collectAsStateWithLifecycle()
     var renaming by remember { mutableStateOf<CameraProfile?>(null) }
     var removing by remember { mutableStateOf<CameraProfile?>(null) }
@@ -117,7 +119,7 @@ fun CamerasPage(vm: AppViewModel, onBack: () -> Unit) {
                 onRemove = { removing = cam },
             )
         }
-        Button(onClick = vm::addCamera, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = onAdd, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Outlined.Add, null)
             Spacer(Modifier.width(8.dp))
             Text(tr(R.string.cameras_add))
@@ -201,6 +203,76 @@ private fun Feature(icon: androidx.compose.ui.graphics.vector.ImageVector, label
         Icon(icon, null, tint = Ok, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(4.dp))
         Text(label, color = Muted, fontSize = 12.sp)
+    }
+}
+
+// ---------- Add a camera ----------
+
+/**
+ * Setting up a new camera: a name, pairing over Bluetooth and the Wi-Fi details. At least one
+ * way to reach the camera is needed before it can be saved; leaving the page drops it again.
+ */
+@Composable
+fun AddCameraPage(vm: AppViewModel, onDone: () -> Unit) {
+    androidx.compose.runtime.LaunchedEffect(Unit) { vm.startAddCamera() }
+    val s by vm.settings.state.collectAsStateWithLifecycle()
+    var name by rememberSaveable { mutableStateOf("") }
+    var ssid by rememberSaveable { mutableStateOf("") }
+    var password by rememberSaveable { mutableStateOf("") }
+    var scanning by remember { mutableStateOf(false) }
+    if (scanning) io.github.kylian1999.shutterbridge.qr.QrScanDialog(
+        onResult = { d ->
+            scanning = false
+            ssid = d.ssid; password = d.password
+            if (name.isBlank()) d.model?.let { name = it }
+        },
+        onDismiss = { scanning = false },
+    )
+    val cancel = { vm.cancelAddCamera(); onDone() }
+    androidx.activity.compose.BackHandler(onBack = cancel)
+    val paired = s.bleAddress.isNotBlank()
+    val wifiOk = ssid.isNotBlank() && password.length >= 8
+    val card = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)
+
+    Page(tr(R.string.add_title), cancel) {
+        Text(tr(R.string.add_intro), color = Muted, fontSize = 14.sp)
+
+        Card(colors = card) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(tr(R.string.add_step_name), style = MaterialTheme.typography.titleMedium)
+                OutlinedTextField(name, { name = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    label = { Text(tr(R.string.cameras_name)) }, placeholder = { Text(tr(R.string.cameras_name_hint)) })
+            }
+        }
+
+        Text(tr(R.string.add_step_bluetooth), style = MaterialTheme.typography.titleMedium)
+        CameraLinkCard(vm)
+
+        Card(colors = card) {
+            Column(Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(tr(R.string.add_step_wifi), style = MaterialTheme.typography.titleMedium)
+                Text(tr(R.string.add_wifi_why), color = Muted, fontSize = 13.sp)
+                Step(1, tr(R.string.wifi_step1))
+                Step(2, tr(R.string.wifi_step2))
+                OutlinedButton(onClick = { scanning = true }, modifier = Modifier.fillMaxWidth()) {
+                    Icon(Icons.Outlined.QrCodeScanner, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(tr(R.string.qr_scan))
+                }
+                OutlinedTextField(ssid, { ssid = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    label = { Text(tr(R.string.wifi_ssid)) })
+                OutlinedTextField(password, { password = it }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    label = { Text(tr(R.string.wifi_password)) })
+            }
+        }
+
+        Button(
+            onClick = { vm.finishAddCamera(name, if (wifiOk) ssid else "", password); onDone() },
+            enabled = paired || wifiOk,
+            modifier = Modifier.fillMaxWidth(),
+        ) { Text(tr(R.string.add_save)) }
+        if (!paired && !wifiOk) Text(tr(R.string.add_need_one), color = Muted, fontSize = 13.sp)
+        TextButton(onClick = cancel, modifier = Modifier.fillMaxWidth()) { Text(tr(R.string.action_cancel)) }
     }
 }
 

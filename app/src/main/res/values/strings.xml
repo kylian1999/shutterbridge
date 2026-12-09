@@ -308,7 +308,7 @@
     <string name="cameras_active">Active</string>
     <string name="cameras_use">Use</string>
     <string name="cameras_add">Add camera</string>
-    <string name="cameras_add_hint">A camera you connect over USB or Wi-Fi is added by itself. You can also add one here, then pair it under Location or enter its Wi-Fi details under Import.</string>
+    <string name="cameras_add_hint">A camera you connect over USB or Wi-Fi is added by itself. Or add one here and set it up step by step.</string>
     <string name="cameras_never">Not connected yet</string>
     <string name="cameras_rename">Rename</string>
     <string name="cameras_remove">Remove</string>
@@ -368,4 +368,56 @@
     <string name="credits_trademark">Sony, Alpha and the camera model names are trademarks of Sony Group Corporation.</string>
     <string name="map_attribution" translatable="false">© OpenStreetMap contributors</string>
     <string name="import_recommended">Recommended</string>
+    <string name="settings_auto_import">Import automatically</string>
+    <string name="settings_auto_import_sub">Copy new photos and videos as soon as a camera is connected over USB or Wi-Fi</string>
+    <plurals name="w_photos_left">
+        <item quantity="one">%d photo left</item>
+        <item quantity="other">%d photos left</item>
+    </plurals>
+    <string name="import_notif_title">Importing: %1$d of %2$d done</string>
+    <string name="import_starting">Starting…</string>
+    <string name="import_channel">Import progress</string>
+    <string name="import_done_channel">Import finished</string>
+    <string name="import_failed_short">%1$d failed</string>
+    <string name="import_progress_count">%1$d of %2$d imported</string>
+    <string name="import_background">Carries on in the background: you can leave the app.</string>
+    <string name="card_refreshing">From last time · reading the card… %1$d</string>
+    <string name="card_refreshing_wait">Reading the card. You can import when it’s done.</string>
+    <plurals name="import_to_go">
+        <item quantity="one">%d to go</item>
+        <item quantity="other">%d to go</item>
+    </plurals>
+    <string name="import_stopping">Stopping… (%1$d of %2$d done)</string>
+    <string name="add_title">Set up a camera</string>
+    <string name="add_intro">Give the camera a name, then pair it over Bluetooth, enter its Wi-Fi details, or both. One of the two is enough to save it.</string>
+    <string name="add_step_name">1. Name</string>
+    <string name="add_step_bluetooth">2. Bluetooth (location, shutter, starting with the camera)</string>
+    <string name="add_step_wifi">3. Wi-Fi (import and remote control)</string>
+    <string name="add_wifi_why">Optional when the camera is paired and can hand over its Wi-Fi details over Bluetooth (newer cameras).</string>
+    <string name="add_save">Save camera</string>
+    <string name="add_need_one">Pair the camera or enter its Wi-Fi details first.</string>
+    <string name="qr_scan">Scan QR code</string>
+    <string name="qr_hint">Point at the QR code on the camera’s Send to Smartphone screen.</string>
+    <string name="qr_not_wifi">That QR code has no Wi-Fi details. Use the one on the camera’s Send to Smartphone screen.</string>
+    <string name="qr_denied">To scan the code the app needs the phone’s camera.</string>
+    <string name="qr_allow">Allow camera</string>
+    <string name="qr_scanned">Read from the QR code: %1$s</string>
+    <string name="diag_title">Extended diagnostics</string>
+    <string name="diag_sub">Records every camera request, Bluetooth message and status change, to read back or share when something goes wrong. Without passwords, locations or network names. Turn it off when you’re done.</string>
+    <string name="diag_size">Recorded: %1$s</string>
+    <string name="diag_share">Share log</string>
+    <string name="bt_not_paired">Bluetooth: not paired</string>
+    <string name="bt_not_paired_sub">Pair the camera under Location for the shutter and location</string>
+    <string name="bt_connected">Bluetooth: connected to %1$s</string>
+    <string name="bt_shutter_ready">Shutter ready</string>
+    <string name="bt_location_on">Location to camera on</string>
+    <string name="bt_location_starting">Location to camera starting</string>
+    <string name="bt_location_off">Location to camera off</string>
+    <string name="bt_waiting">Bluetooth: looking for %1$s</string>
+    <string name="bt_waiting_sub">Connects as soon as the camera is on</string>
+    <string name="bt_problem">Bluetooth: problem</string>
+    <string name="bt_camera_off">Bluetooth: %1$s is off</string>
+    <string name="bt_auto_sub">Connects by itself when you turn the camera on</string>
+    <string name="bt_off">Bluetooth: off</string>
+    <string name="bt_off_sub">Turn on the route or set up starting with the camera under Location</string>
 </resources>

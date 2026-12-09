@@ -52,13 +52,15 @@ sealed interface CameraState {
         val files: List<CameraFile>,
         val viaWifi: Boolean = false,
         val status: io.github.kylian1999.shutterbridge.camera.CameraStatus = io.github.kylian1999.shutterbridge.camera.CameraStatus(),
+        /** Not null while [files] is the list from last time and the card is read again (files read so far). */
+        val refreshing: Int? = null,
     ) : CameraState
     data class Failed(val message: String, val viaWifi: Boolean = false) : CameraState
 }
 
 sealed interface ImportState {
     data object Idle : ImportState
-    data class Running(val progress: ImportProgress?) : ImportState
+    data class Running(val progress: ImportProgress?, val total: Int, val stopping: Boolean = false) : ImportState
     data class Done(val result: ImportResult) : ImportState
 }
 
@@ -69,26 +71,18 @@ enum class Filter(@androidx.annotation.StringRes val labelId: Int) {
 }
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
-    private val usb = app.getSystemService(UsbManager::class.java)
-    /** All camera calls go through this one thread: MTP does not allow parallel requests. */
-    private val cameraThread = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
-    private var camera: CameraSource? = null
-    private val wifi = WifiLink(app)
-
     val settings = Settings(app)
     val imported = ImportedStore(app)
     val pairing = CameraPairing(app)
     val remote = RemoteController(app, viewModelScope, settings)
-    private val importer = Importer(app)
-    private val thumbs = LruCache<Int, ImageBitmap>(400)
-    private var cancelFlag = AtomicBoolean(false)
 
-    private val _camera = MutableStateFlow<CameraState>(CameraState.NoCamera)
-    val cameraState: StateFlow<CameraState> = _camera
-    private val _import = MutableStateFlow<ImportState>(ImportState.Idle)
-    val importState: StateFlow<ImportState> = _import
-    private val _selection = MutableStateFlow<Set<Int>>(emptySet())
-    val selection: StateFlow<Set<Int>> = _selection
+    /** The import connection lives in [CameraSession], so an import goes on when the screen goes. */
+    val cameraState: StateFlow<CameraState> = CameraSession.state
+    val importState: StateFlow<ImportState> = CameraSession.importState
+
+    /** Selected files, by key: a selection survives the card being read again. */
+    private val _selection = MutableStateFlow<Set<String>>(emptySet())
+    val selection: StateFlow<Set<String>> = _selection
     private val _filter = MutableStateFlow(Filter.ALL)
     val filter: StateFlow<Filter> = _filter
     private val _overview = MutableStateFlow(Overview())
@@ -98,30 +92,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     private val _trackPoints = MutableStateFlow(0)
     val trackPoints: StateFlow<Int> = _trackPoints
 
-    private val receiver = object : BroadcastReceiver() {
-        override fun onReceive(context: Context, intent: Intent) {
-            val device = IntentCompat.getParcelableExtra(intent, UsbManager.EXTRA_DEVICE, UsbDevice::class.java)
-            when (intent.action) {
-                ACTION_PERMISSION -> if (intent.getBooleanExtra(UsbManager.EXTRA_PERMISSION_GRANTED, false) && device != null) {
-                    connect(device)
-                } else {
-                    _camera.value = CameraState.Failed(tr(R.string.err_usb_denied))
+    init {
+        CameraSession.init(app)
+        CameraSession.findCamera()
+        viewModelScope.launch {
+            remote.state.collect { s ->
+                io.github.kylian1999.shutterbridge.data.DiagLog.trace("remote") {
+                    "${s::class.simpleName}${(s as? RemoteState.Failed)?.message?.let { ": $it" } ?: ""}"
                 }
-                UsbManager.ACTION_USB_DEVICE_ATTACHED -> device?.let { onDeviceAttached(it) }
-                UsbManager.ACTION_USB_DEVICE_DETACHED ->
-                    if (device != null && device == (camera as? MtpCamera)?.device) disconnect()
             }
         }
-    }
-
-    init {
-        val filter = IntentFilter().apply {
-            addAction(ACTION_PERMISSION)
-            addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED)
-            addAction(UsbManager.ACTION_USB_DEVICE_DETACHED)
-        }
-        ContextCompat.registerReceiver(app, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-        findCamera()
         refreshTrackCount()
         // After an update Android forgets what to watch; ask again.
         CameraPresence.observeAll(app)
@@ -131,156 +111,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Looks for a camera already plugged in. */
-    fun findCamera() {
-        if (camera != null) return
-        val device = usb.deviceList.values.firstOrNull { MtpCamera.isCamera(it) }
-        if (device == null) {
-            _camera.value = CameraState.NoCamera
-        } else {
-            onDeviceAttached(device)
-        }
-    }
+    fun findCamera() = CameraSession.findCamera()
+    fun onDeviceAttached(device: UsbDevice) = CameraSession.onDeviceAttached(device)
+    fun reload() = CameraSession.reload()
 
-    fun onDeviceAttached(device: UsbDevice) {
-        if (!MtpCamera.isCamera(device) || camera != null || connecting) return
-        if (usb.hasPermission(device)) {
-            connect(device)
-        } else {
-            _camera.value = CameraState.WaitingForPermission
-            val app = getApplication<Application>()
-            val intent = Intent(ACTION_PERMISSION).setPackage(app.packageName)
-            val pending = PendingIntent.getBroadcast(app, 0, intent, PendingIntent.FLAG_MUTABLE)
-            usb.requestPermission(device, pending)
-        }
-    }
-
-    /**
-     * True while a USB connection is being opened. Plugging in sends both the attach broadcast
-     * and the activity intent; without this they would open the camera twice at once.
-     */
-    private var connecting = false
-
-    private fun connect(device: UsbDevice) {
-        if (connecting || camera != null) return
-        connecting = true
-        viewModelScope.launch {
-            _camera.value = CameraState.Reading(0)
-            try {
-                val cam = withContext(cameraThread) { MtpCamera.open(usb, device) }
-                camera = cam
-                connecting = false
-                loadFiles(cam)
-            } catch (e: Exception) {
-                _camera.value = CameraState.Failed(e.message ?: tr(R.string.err_connect))
-            } finally {
-                connecting = false
-            }
-        }
-    }
-
-    fun reload() {
-        val cam = camera ?: return findCamera()
-        viewModelScope.launch { loadFiles(cam) }
-    }
-
-    /** Joins the camera's Wi-Fi network and opens a PTP/IP session. */
     /** Remote control and Wi-Fi import share the camera's single connection: one at a time. */
     fun connectRemote() {
-        if (camera?.viaWifi == true || _camera.value.let { it is CameraState.Reading && it.viaWifi }) disconnectWifi()
+        if (CameraSession.viaWifi || cameraState.value.let { it is CameraState.Reading && it.viaWifi }) disconnectWifi()
         remote.connect()
     }
 
     fun connectWifi() {
-        if (camera != null) return
         if (remote.state.value !is RemoteState.Off) remote.disconnect()
-        viewModelScope.launch {
-            _camera.value = CameraState.Reading(0, viaWifi = true)
-            // Over Bluetooth the camera hands over its network details: nothing to type.
-            io.github.kylian1999.shutterbridge.geo.updateWifiFromCamera(settings)
-            val s = settings.state.value
-            if (s.wifiSsid.isBlank() || s.wifiPassword.isBlank()) {
-                _camera.value = CameraState.Failed(tr(R.string.err_need_wifi_details), viaWifi = true)
-                return@launch
-            }
-            try {
-                val link = wifi.connect(s.wifiSsid.trim(), s.wifiPassword.trim()) {
-                    viewModelScope.launch { if (camera?.viaWifi == true) disconnect() }
-                }
-                android.util.Log.i("ShutterBuddy", "Camera network up, camera at ${link.cameraAddress}")
-                val cam = withContext(cameraThread) {
-                    // Retry briefly: the camera's server can need a moment after the network is up.
-                    var last: Exception? = null
-                    repeat(3) { attempt ->
-                        try {
-                            return@withContext WifiCamera.open(link.network.socketFactory, link.cameraAddress)
-                        } catch (e: Exception) {
-                            android.util.Log.w("ShutterBuddy", "Wi-Fi camera open failed (attempt ${attempt + 1})", e)
-                            last = e
-                            Thread.sleep(1000L * (attempt + 1))
-                        }
-                    }
-                    throw last!!
-                }
-                camera = cam
-                loadFiles(cam)
-            } catch (e: Exception) {
-                android.util.Log.w("ShutterBuddy", "Wi-Fi connect failed", e)
-                wifi.release()
-                _camera.value = CameraState.Failed(e.message ?: tr(R.string.err_connect_wifi), viaWifi = true)
-            }
-        }
+        CameraSession.connectWifi()
     }
 
-    fun disconnectWifi() {
-        if (camera?.viaWifi == true) disconnect() else wifi.release()
-        _camera.value = CameraState.NoCamera
-    }
+    fun disconnectWifi() = CameraSession.disconnectWifi()
 
-    private suspend fun loadFiles(cam: CameraSource) {
-        _camera.value = CameraState.Reading(0, cam.viaWifi)
-        try {
-            val files = withContext(cameraThread) {
-                cam.listFiles { n -> if (n % 10 == 0) _camera.value = CameraState.Reading(n, cam.viaWifi) }
-            }
-            _selection.value = emptySet()
-            val status = withContext(cameraThread) { cam.status() }
-            io.github.kylian1999.shutterbridge.data.StatusStore.save(getApplication(), cam.model, status.batteryPercent,
-                status.freeBytes, status.capacityBytes, null, if (cam.viaWifi) "wifi" else "USB")
-            _camera.value = CameraState.Ready(cam.model, files, cam.viaWifi, status)
-        } catch (e: Exception) {
-            _camera.value = CameraState.Failed(tr(R.string.err_read_files, e.message ?: ""), cam.viaWifi)
-        }
-    }
-
-    private fun disconnect() {
-        cancelFlag.set(true)
-        val cam = camera
-        camera = null
-        thumbs.evictAll()
-        _selection.value = emptySet()
-        _camera.value = CameraState.NoCamera
-        viewModelScope.launch(cameraThread) {
-            cam?.close()
-            if (cam?.viaWifi == true) wifi.release()
-        }
-    }
-
-    suspend fun thumbnail(file: CameraFile): ImageBitmap? {
-        thumbs.get(file.handle)?.let { return it }
-        val cam = camera ?: return null
-        val bytes = withContext(cameraThread) { cam.thumbnail(file) } ?: return null
-        val bitmap = withContext(kotlinx.coroutines.Dispatchers.Default) {
-            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-            var sample = 1
-            while (bounds.outWidth / (sample * 2) >= 240) sample *= 2
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, BitmapFactory.Options().apply { inSampleSize = sample })
-                ?.asImageBitmap()
-        } ?: return null
-        thumbs.put(file.handle, bitmap)
-        return bitmap
-    }
+    suspend fun thumbnail(file: CameraFile): ImageBitmap? = CameraSession.thumbnail(file)
 
     fun setFilter(f: Filter) { _filter.value = f }
 
@@ -300,50 +148,25 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun toggle(file: CameraFile) {
-        _selection.value = _selection.value.let { if (file.handle in it) it - file.handle else it + file.handle }
+        _selection.value = _selection.value.let { if (file.key in it) it - file.key else it + file.key }
     }
 
-    fun selectAll(files: List<CameraFile>) { _selection.value = files.map { it.handle }.toSet() }
+    fun selectAll(files: List<CameraFile>) { _selection.value = files.map { it.key }.toSet() }
     fun clearSelection() { _selection.value = emptySet() }
 
-    fun newFiles(): List<CameraFile> {
-        val ready = _camera.value as? CameraState.Ready ?: return emptyList()
-        val keys = imported.keys.value
-        val raw = settings.state.value.importRaw
-        return ready.files.filter { it.key !in keys && (raw || it.kind != MediaKind.RAW) }
-    }
+    fun newFiles(): List<CameraFile> = CameraSession.newFiles()
 
     fun importSelected() {
-        val ready = _camera.value as? CameraState.Ready ?: return
+        val ready = cameraState.value as? CameraState.Ready ?: return
+        if (ready.refreshing != null) return
         val sel = _selection.value
-        startImport(ready.files.filter { it.handle in sel })
+        CameraSession.startImport(ready.files.filter { it.key in sel })
+        _selection.value = emptySet()
     }
 
-    fun importNew() = startImport(newFiles())
-
-    private fun startImport(files: List<CameraFile>) {
-        val cam = camera ?: return
-        if (files.isEmpty() || _import.value is ImportState.Running) return
-        cancelFlag = AtomicBoolean(false)
-        val flag = cancelFlag
-        _import.value = ImportState.Running(null)
-        viewModelScope.launch {
-            val s = settings.state.value
-            val app = getApplication<Application>()
-            val result = withContext(cameraThread) {
-                val track = if (s.geotag) TrackStore.load(app.filesDir) else null
-                // Oldest first, so the gallery fills up in shooting order.
-                importer.importAll(cam, files.sortedBy { it.captureTime }, s, track, imported, flag) {
-                    _import.value = ImportState.Running(it)
-                }
-            }
-            _selection.value = emptySet()
-            _import.value = ImportState.Done(result)
-        }
-    }
-
-    fun cancelImport() = cancelFlag.set(true)
-    fun dismissImportResult() { _import.value = ImportState.Idle }
+    fun importNew() = CameraSession.startImport(newFiles())
+    fun cancelImport() = CameraSession.cancelImport()
+    fun dismissImportResult() = CameraSession.dismissImportResult()
 
     fun setTracking(on: Boolean) {
         settings.update { it.copy(tracking = on) }
@@ -400,16 +223,44 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun selectCamera(id: String) {
         val app = getApplication<Application>()
         if (io.github.kylian1999.shutterbridge.data.CameraStore.current(app).activeId == id) return
-        if (camera?.viaWifi == true) disconnectWifi()
+        if (CameraSession.viaWifi) disconnectWifi()
         io.github.kylian1999.shutterbridge.data.CameraStore.activate(app, id)
         afterCameraChange()
     }
 
-    /** Adds a new, empty camera and makes it the active one, ready to pair or set up Wi-Fi. */
-    fun addCamera() {
+    private var addingId: String? = null
+    private var beforeAdding: String? = null
+
+    /** Starts setting up a new camera: an empty one becomes active, ready to pair and set up Wi-Fi. */
+    fun startAddCamera() {
+        if (addingId != null) return
         val app = getApplication<Application>()
-        if (camera?.viaWifi == true) disconnectWifi()
-        io.github.kylian1999.shutterbridge.data.CameraStore.add(app)
+        if (CameraSession.viaWifi) disconnectWifi()
+        val store = io.github.kylian1999.shutterbridge.data.CameraStore
+        beforeAdding = store.current(app).activeId
+        addingId = store.add(app)
+        afterCameraChange()
+    }
+
+    /** Saves the new camera with its name and Wi-Fi details (Bluetooth was paired on the way). */
+    fun finishAddCamera(name: String, ssid: String, password: String) {
+        val id = addingId ?: return
+        if (ssid.isNotBlank()) settings.update { it.copy(wifiSsid = ssid.trim(), wifiPassword = password.trim()) }
+        if (name.isNotBlank()) renameCamera(id, name)
+        addingId = null
+        beforeAdding = null
+    }
+
+    /** Leaves the setup: the half-made camera goes and the previous one is active again. */
+    fun cancelAddCamera() {
+        val id = addingId ?: return
+        addingId = null
+        val app = getApplication<Application>()
+        val store = io.github.kylian1999.shutterbridge.data.CameraStore
+        removePresenceIfUnused(id)
+        store.remove(app, id)
+        beforeAdding?.let { store.activate(app, it) }
+        beforeAdding = null
         afterCameraChange()
     }
 
@@ -419,11 +270,19 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun removeCamera(id: String) {
         val app = getApplication<Application>()
         val store = io.github.kylian1999.shutterbridge.data.CameraStore
-        store.current(app).cameras.firstOrNull { it.id == id }?.bleAddress?.let { CameraPresence.remove(app, it) }
+        removePresenceIfUnused(id)
         val wasActive = store.current(app).activeId == id
-        if (wasActive && camera?.viaWifi == true) disconnectWifi()
+        if (wasActive && CameraSession.viaWifi) disconnectWifi()
         store.remove(app, id)
         if (wasActive) afterCameraChange()
+    }
+
+    /** Forgets the companion link of camera [id], unless another saved camera is the same body. */
+    private fun removePresenceIfUnused(id: String) {
+        val app = getApplication<Application>()
+        val list = io.github.kylian1999.shutterbridge.data.CameraStore.current(app).cameras
+        val address = list.firstOrNull { it.id == id }?.bleAddress?.takeIf { it.isNotBlank() } ?: return
+        if (list.none { it.id != id && it.bleAddress.equals(address, ignoreCase = true) }) CameraPresence.remove(app, address)
     }
 
     private fun afterCameraChange() {
@@ -459,15 +318,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     override fun onCleared() {
-        getApplication<Application>().unregisterReceiver(receiver)
-        camera?.close()
-        wifi.release()
         pairing.reset()
         remote.disconnect()
-        cameraThread.close()
-    }
-
-    companion object {
-        private const val ACTION_PERMISSION = "io.github.kylian1999.shutterbridge.USB_PERMISSION"
     }
 }

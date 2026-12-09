@@ -64,11 +64,6 @@ class MainActivity : ComponentActivity() {
                 val cameraState by vm.cameraState.collectAsStateWithLifecycle()
                 val usbReading = (cameraState as? io.github.kylian1999.shutterbridge.ui.CameraState.Reading)?.viaWifi == false
                 LaunchedEffect(usbReading) { if (usbReading) tab = TAB_IMPORT }
-                val importing by vm.importState.collectAsStateWithLifecycle()
-                LaunchedEffect(importing is ImportState.Running) {
-                    if (importing is ImportState.Running) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                    else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-                }
                 Scaffold(
                     containerColor = MaterialTheme.colorScheme.background,
                     bottomBar = {

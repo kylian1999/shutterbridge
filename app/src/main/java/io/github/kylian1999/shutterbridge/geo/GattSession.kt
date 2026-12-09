@@ -126,6 +126,15 @@ class GattSession(
     private fun finish(value: ByteArray?, ok: Boolean) {
         val op = current ?: return
         current = null
+        io.github.kylian1999.shutterbridge.data.DiagLog.trace("ble") {
+            val (kind, c, data) = when (op) {
+                is Op.Read -> Triple("read", op.c, value)
+                is Op.Write -> Triple("write", op.c, op.value)
+                is Op.Notify -> Triple("notify-on", op.c, null)
+            }
+            val id = SonyBle.shortId(c.uuid)
+            "%s %04X %s%s".format(kind, id, if (ok) "ok" else "FAILED", traceValue(id, data))
+        }
         when (op) {
             is Op.Read -> op.done(if (ok) value else null)
             is Op.Write -> op.done(ok)
@@ -136,6 +145,7 @@ class GattSession(
 
     private val callback = object : BluetoothGattCallback() {
         override fun onConnectionStateChange(g: BluetoothGatt, status: Int, newState: Int) = main.post {
+            io.github.kylian1999.shutterbridge.data.DiagLog.trace("ble") { "connection state $newState (status $status)" }
             Log.i(TAG, "GATT state $newState (status $status)")
             if (newState == BluetoothProfile.STATE_CONNECTED) {
                 connected = true
@@ -180,7 +190,11 @@ class GattSession(
             main.post { finish(null, status == BluetoothGatt.GATT_SUCCESS) }.let { }
 
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic, value: ByteArray) =
-            main.post { listener.onNotify(SonyBle.shortId(c.uuid), value) }.let { }
+            main.post {
+                val id = SonyBle.shortId(c.uuid)
+                io.github.kylian1999.shutterbridge.data.DiagLog.trace("ble") { "notify %04X%s".format(id, traceValue(id, value)) }
+                listener.onNotify(id, value)
+            }.let { }
 
         @Deprecated("Before Android 13")
         override fun onCharacteristicChanged(g: BluetoothGatt, c: BluetoothGattCharacteristic) {
@@ -191,6 +205,12 @@ class GattSession(
     }
 
     companion object {
+        /** Bytes for the diagnostics log; location, Wi-Fi name and password stay out. */
+        private fun traceValue(id: Int, data: ByteArray?): String = when {
+            data == null -> ""
+            id == SonyBle.LOCATION || id == SonyBle.WIFI_SSID || id == SonyBle.WIFI_PASSWORD -> " (${data.size} bytes)"
+            else -> ": " + data.take(24).joinToString(" ") { "%02x".format(it) } + if (data.size > 24) " …" else ""
+        }
         private const val TAG = "ShutterBuddyBle"
         private const val OP_TIMEOUT_MS = 5_000L
     }

@@ -22,6 +22,8 @@ data class AppSettings(
     val locationToCamera: Boolean = false,
     /** Start in the background when the paired camera turns on, stop when it turns off. */
     val autoStart: Boolean = true,
+    /** Import new photos and videos by itself as soon as a camera is connected (USB or Wi-Fi). */
+    val autoImport: Boolean = false,
 )
 
 class Settings(context: Context) {
@@ -46,6 +48,8 @@ class Settings(context: Context) {
         bleName = prefs.getString("bleName", "")!!,
         locationToCamera = prefs.getBoolean("locationToCamera", false),
         autoStart = prefs.getBoolean("autoStart", true),
+        // New key: the first version had it on for a test; everyone starts with it off.
+        autoImport = prefs.getBoolean("autoImportOn", false),
     )
 
     fun update(change: (AppSettings) -> AppSettings) {
@@ -63,6 +67,7 @@ class Settings(context: Context) {
             .putString("bleName", s.bleName)
             .putBoolean("locationToCamera", s.locationToCamera)
             .putBoolean("autoStart", s.autoStart)
+            .putBoolean("autoImportOn", s.autoImport)
             .apply()
         _state.value = s
         CameraStore.syncFromSettings(appContext, s)

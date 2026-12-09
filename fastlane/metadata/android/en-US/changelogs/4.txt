@@ -1,0 +1,7 @@
+- New name: ShutterBuddy
+- Your cameras: save several cameras and switch between them
+- Import automatically when a camera connects (optional)
+- Gallery uses the full height in landscape
+- Connection lamp on the overview screen; photos left in the widget
+- Wi-Fi details over Bluetooth on newer cameras
+- Steadier start and stop when the camera turns on and off

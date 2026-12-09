@@ -75,6 +75,7 @@ class Importer(context: Context) {
         var withLocation = 0
         var wasCancelled = false
         val failed = ArrayList<String>()
+        var failedInARow = 0
 
         for ((i, file) in files.withIndex()) {
             if (cancelled.get()) { wasCancelled = true; break }
@@ -88,13 +89,20 @@ class Importer(context: Context) {
                     )
                 }
                 imported.add(file.key)
+                failedInARow = 0
                 count++
                 if (located) withLocation++
             } catch (e: CancellationException) {
                 wasCancelled = true
                 break
             } catch (e: Exception) {
+                if (cancelled.get()) { wasCancelled = true; break }
                 failed += "${file.name}: ${e.message ?: e.javaClass.simpleName}"
+                // Two in a row: the connection is gone; trying every other file would only hang.
+                if (++failedInARow >= 2 || e is java.net.SocketException) {
+                    files.drop(i + 1).forEach { failed += "${it.name}: ${tr(R.string.err_connection_lost)}" }
+                    break
+                }
             }
             finishedBytes += file.size
         }

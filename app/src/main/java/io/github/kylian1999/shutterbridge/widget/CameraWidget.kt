@@ -132,7 +132,11 @@ private fun Wide(context: Context, status: LastStatus, tracking: Boolean, linkTe
         Row(GlanceModifier.fillMaxWidth()) {
             Metric(R.drawable.ic_w_battery, status.battery?.let { "$it%" } ?: "--", context.getString(R.string.battery), GlanceModifier.defaultWeight())
             Spacer(GlanceModifier.width(8.dp))
-            Metric(R.drawable.ic_w_card, status.freeBytes?.let { gb(it) } ?: "--", context.getString(R.string.w_free), GlanceModifier.defaultWeight())
+            // Free space, and how many photos still fit when the camera said so (remote session).
+            Metric(R.drawable.ic_w_card, status.freeBytes?.let { gb(it) } ?: status.shotsLeft?.toString() ?: "--",
+                status.shotsLeft?.let { context.resources.getQuantityString(R.plurals.w_photos_left, it.coerceAtMost(9999).toInt(), it.toInt()) }
+                    ?: context.getString(R.string.w_free),
+                GlanceModifier.defaultWeight())
             Spacer(GlanceModifier.width(8.dp))
             Metric(R.drawable.ic_w_bluetooth, linkText, context.getString(R.string.tab_location), GlanceModifier.defaultWeight(), if (linked) Green else Orange)
         }
