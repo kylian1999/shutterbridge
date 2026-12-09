@@ -16,7 +16,8 @@ Sony account or Sony app needed.
 - **Location to the camera over Bluetooth.** The app pairs with the camera like Sony's own app.
   It then keeps sending GPS position and time, so the camera geotags every shot itself, RAW included.
 - **Bluetooth shutter remote.** Take photos and start or stop video over Bluetooth only: no Wi-Fi, and the
-  phone keeps its internet. Also available as a button on the home screen widget.
+  phone keeps its internet. Also available as a button on the home screen widget, and as Photo and
+  Movie buttons in a notification that shows on a paired watch (Wear OS, Galaxy Watch) without a watch app.
 - **Starts when the camera turns on** (Android 13+). The paired camera becomes a companion device, so
   Android starts ShutterBuddy in the background when the camera turns on and stops it when it turns off.
   Nothing runs in the background otherwise.

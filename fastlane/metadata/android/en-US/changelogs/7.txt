@@ -1,0 +1,1 @@
+- Photo and movie buttons in a notification while the camera is connected over Bluetooth; they also show on a paired watch (Wear OS, Galaxy Watch)

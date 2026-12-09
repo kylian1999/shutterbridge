@@ -502,4 +502,14 @@
     <string name="update_later">Later</string>
     <string name="update_skip">Skip this version</string>
     <string name="update_no_notes">A new version is ready to download.</string>
+    <string name="remote_notif_channel">Camera remote</string>
+    <string name="remote_notif_channel_sub">Photo and movie buttons while the camera is connected over Bluetooth. They also show on a paired watch.</string>
+    <string name="remote_notif_title">Camera remote</string>
+    <string name="remote_notif_ready">Camera connected. Tap Photo to take a picture.</string>
+    <string name="remote_notif_recording">Camera is recording.</string>
+    <string name="remote_notif_photo">Photo</string>
+    <string name="remote_notif_movie_start">Start movie</string>
+    <string name="remote_notif_movie_stop">Stop movie</string>
+    <string name="remote_notif_photo_sent">Photo taken at %1$s</string>
+    <string name="remote_notif_movie_sent">Movie button pressed at %1$s</string>
 </resources>

@@ -500,4 +500,14 @@
     <string name="update_later">Later</string>
     <string name="update_skip">Deze overslaan</string>
     <string name="update_no_notes">Er staat een nieuwe versie klaar.</string>
+    <string name="remote_notif_channel">Camera-afstandsbediening</string>
+    <string name="remote_notif_channel_sub">Knoppen voor foto en film zolang de camera via Bluetooth verbonden is. Ze verschijnen ook op een gekoppeld horloge.</string>
+    <string name="remote_notif_title">Camera-afstandsbediening</string>
+    <string name="remote_notif_ready">Camera verbonden. Tik op Foto om een foto te maken.</string>
+    <string name="remote_notif_recording">Camera is aan het filmen.</string>
+    <string name="remote_notif_photo">Foto</string>
+    <string name="remote_notif_movie_start">Film starten</string>
+    <string name="remote_notif_movie_stop">Film stoppen</string>
+    <string name="remote_notif_photo_sent">Foto gemaakt om %1$s</string>
+    <string name="remote_notif_movie_sent">Filmknop ingedrukt om %1$s</string>
 </resources>
