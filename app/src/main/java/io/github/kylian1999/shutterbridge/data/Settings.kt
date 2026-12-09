@@ -28,6 +28,8 @@ data class AppSettings(
     val theme: String = "original",
     /** The accent color of the original theme, as an index into its color list. */
     val accent: Int = 0,
+    /** Look on GitHub for a newer version when the app opens (at most once a day). */
+    val updateCheck: Boolean = true,
 )
 
 class Settings(context: Context) {
@@ -56,6 +58,7 @@ class Settings(context: Context) {
         autoImport = prefs.getBoolean("autoImportOn", false),
         theme = prefs.getString("theme", "original")!!,
         accent = prefs.getInt("accent", 0),
+        updateCheck = prefs.getBoolean("updateCheck", true),
     )
 
     fun update(change: (AppSettings) -> AppSettings) {
@@ -76,6 +79,7 @@ class Settings(context: Context) {
             .putBoolean("autoImportOn", s.autoImport)
             .putString("theme", s.theme)
             .putInt("accent", s.accent)
+            .putBoolean("updateCheck", s.updateCheck)
             .apply()
         _state.value = s
         CameraStore.syncFromSettings(appContext, s)

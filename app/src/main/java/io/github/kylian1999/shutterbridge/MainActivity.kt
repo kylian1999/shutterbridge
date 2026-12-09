@@ -69,6 +69,10 @@ class MainActivity : ComponentActivity() {
                 val style = if (theme.id.dark) androidx.activity.SystemBarStyle.dark(clear) else androidx.activity.SystemBarStyle.light(clear, clear)
                 enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
             }
+            // A newer version on GitHub? Asked only while the app is open, at most once a day.
+            LaunchedEffect(prefs.updateCheck) {
+                if (prefs.updateCheck) io.github.kylian1999.shutterbridge.data.UpdateCheck.checkIfDue(applicationContext)
+            }
             AppTheme(theme) {
                 var tab by rememberSaveable { mutableIntStateOf(TAB_HOME) }
                 // A camera plugged in over USB opens the import screen.
@@ -106,6 +110,7 @@ class MainActivity : ComponentActivity() {
                         }
                     }
                     ImportDialog(vm)
+                    io.github.kylian1999.shutterbridge.ui.UpdateDialog()
                 }
             }
         }

@@ -310,6 +310,14 @@ fun SettingsScreen(vm: AppViewModel, onOpenLocation: () -> Unit) {
             DiagnosticsArea()
         }
 
+        Section(tr(R.string.update_section)) {
+            SwitchRow(tr(R.string.update_auto), tr(R.string.update_auto_sub), s.updateCheck) { v ->
+                vm.settings.update { it.copy(updateCheck = v) }
+            }
+            HorizontalDivider()
+            UpdateNowRow()
+        }
+
         Section(tr(R.string.settings_about)) {
             NavRow(tr(R.string.settings_credits), tr(R.string.settings_credits_sub, appVersion(LocalContext.current))) { page = SettingsPage.CREDITS }
         }
