@@ -81,7 +81,8 @@ class WifiLink(context: Context) {
             alsoOnOtherWifi = other
             android.util.Log.i("ShutterBuddy", "Camera Wi-Fi: " + (info?.let {
                 "${it.frequency} MHz, link ${it.linkSpeed} Mbps (rx ${if (android.os.Build.VERSION.SDK_INT >= 29) it.rxLinkSpeedMbps else -1}), RSSI ${it.rssi} dBm"
-            } ?: "no details") + if (other) "; phone also on another Wi-Fi network at the same time" else "")
+            } ?: "no details") + (if (other) "; phone also on another Wi-Fi network at the same time" else "") +
+                if (vpnActive()) "; a VPN is active" else "")
         }
     }
 
@@ -93,6 +94,24 @@ class WifiLink(context: Context) {
         val tx = if (android.os.Build.VERSION.SDK_INT >= 29) info.txLinkSpeedMbps else -1
         "${info.frequency} MHz, RSSI ${info.rssi} dBm, rx $rx / tx $tx Mbps"
     }.getOrDefault("no details")
+
+    /** True while a VPN runs on the phone (for this app). */
+    fun vpnActive(): Boolean = runCatching {
+        val active = connectivity.activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
+        active?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true ||
+            @Suppress("DEPRECATION")
+            connectivity.allNetworks.any { connectivity.getNetworkCapabilities(it)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true }
+    }.getOrDefault(false)
+
+    /**
+     * When Android refused to let the app use the camera's network, a clear error to show
+     * instead of [e]; null for any other failure. Android refuses with EPERM, most often
+     * because a VPN runs with "Block connections without VPN" on. Retrying does not help.
+     */
+    fun blocked(e: Throwable): IOException? {
+        if (!isPermissionDenied(e)) return null
+        return IOException(tr(if (vpnActive()) R.string.err_vpn_blocks else R.string.err_network_blocked), e)
+    }
 
     fun release() {
         callback?.let { runCatching { connectivity.unregisterNetworkCallback(it) } }
@@ -114,6 +133,12 @@ class WifiLink(context: Context) {
     }
 
     companion object {
+        /** EPERM anywhere in the chain, as Network.bindSocket throws when the app may not use the network. */
+        fun isPermissionDenied(e: Throwable): Boolean = generateSequence(e) { it.cause }.take(8).any {
+            (it is android.system.ErrnoException && it.errno == android.system.OsConstants.EPERM) ||
+                it.message?.contains("EPERM") == true
+        }
+
         private const val TIMEOUT_MS = 30_000
         const val DEFAULT_CAMERA_ADDRESS = "192.168.122.1"
     }
